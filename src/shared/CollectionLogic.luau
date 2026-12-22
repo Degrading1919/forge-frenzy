@@ -40,6 +40,15 @@ function CollectionLogic.ensure(p: any)
 	p.forgePity = int(p.forgePity, 0)
 	p.whiteHotSec = int(p.whiteHotSec, 0)
 	p.bookClaimed = int(p.bookClaimed, 0)
+	p.bonusSpins = math.min(int(p.bonusSpins, 0), 20)
+	p.spinsTotal = int(p.spinsTotal, 0)
+	p.cratesOpened = int(p.cratesOpened, 0)
+	if p.aura ~= nil and type(p.aura) ~= "string" then
+		p.aura = nil
+	end
+	if p.title ~= nil and type(p.title) ~= "string" then
+		p.title = nil
+	end
 	p.royalSeal = p.royalSeal == true
 	p.starforged = p.starforged == true
 	if type(p.book) ~= "table" then
@@ -198,17 +207,7 @@ local function pickRarity(u: number, odds: { [number]: number }): number
 	return Collection.MYTHIC
 end
 
--- Rolls the relic weapon inside a crate kind for this player.
-function CollectionLogic.rollRelic(p: any, kind: string, rng: Rng, mult: number?, id: string, now: number): any
-	local def = Collection.Crates[kind]
-	local rarity = pickRarity(rng:NextNumber(), def.odds)
-	if kind == "royal" then
-		if rarity < Collection.MYTHIC and int(p.royalPity, 0) >= Collection.RoyalMythicPity - 1 then
-			rarity = Collection.MYTHIC
-		end
-		p.royalPity = if rarity == Collection.MYTHIC then 0 else int(p.royalPity, 0) + 1
-	end
-	local relic = Collection.Relics[rng:NextInteger(1, #Collection.Relics)]
+local function makeRelic(p: any, relic: any, rarity: number, rng: Rng, mult: number?, id: string, now: number): any
 	local tier = math.clamp(int(p.unlockedTier, 1), 1, 32)
 	local quality = 3
 	local w = {
@@ -222,7 +221,7 @@ function CollectionLogic.rollRelic(p: any, kind: string, rng: Rng, mult: number?
 		v = ForgeMath.valueFor(tier, rarity, quality, false, 0, relic.class, mult),
 		ts = now,
 	} :: any
-	if rng:NextNumber() < Collection.relicMutateChance then
+	if rng and rng:NextNumber() < Collection.relicMutateChance then
 		-- Pick a mutation in the same proportions as the forge table.
 		local total = Fun.mutateChance()
 		local u = rng:NextNumber() * total
@@ -239,6 +238,32 @@ function CollectionLogic.rollRelic(p: any, kind: string, rng: Rng, mult: number?
 	return w
 end
 
+-- Rolls the relic weapon inside a crate kind for this player.
+function CollectionLogic.rollRelic(p: any, kind: string, rng: Rng, mult: number?, id: string, now: number): any
+	local def = Collection.Crates[kind]
+	local rarity = pickRarity(rng:NextNumber(), def.odds)
+	if kind == "royal" then
+		if rarity < Collection.MYTHIC and int(p.royalPity, 0) >= Collection.RoyalMythicPity - 1 then
+			rarity = Collection.MYTHIC
+		end
+		p.royalPity = if rarity == Collection.MYTHIC then 0 else int(p.royalPity, 0) + 1
+	end
+	local relic = Collection.Relics[rng:NextInteger(1, #Collection.Relics)]
+	return makeRelic(p, relic, rarity, rng, mult, id, now)
+end
+
+-- A chosen relic (season pass rewards), Epic, no mutation. Goes straight into the backpack.
+function CollectionLogic.grantRelic(p: any, relicId: string, mult: number?, nextId: () -> string, now: number): any?
+	local relic = Collection.RelicById[relicId]
+	if not relic then
+		return nil
+	end
+	local w = makeRelic(p, relic, Collection.EPIC, nil :: any, mult, nextId(), now)
+	p.weapons[w.id] = w
+	CollectionLogic.record(p, w)
+	return w
+end
+
 -- Opens a ready crate in `slot`. The relic goes into the backpack (even when full: it's a prize).
 function CollectionLogic.openCrate(p: any, slot: any, now: number, rng: Rng, mult: number?, nextId: () -> string): (boolean, any)
 	CollectionLogic.ensure(p)
@@ -250,6 +275,7 @@ function CollectionLogic.openCrate(p: any, slot: any, now: number, rng: Rng, mul
 		return false, "NotReady"
 	end
 	table.remove(p.crates, slot)
+	p.cratesOpened = int(p.cratesOpened, 0) + 1
 	local def = Collection.Crates[crate.k]
 	local w = CollectionLogic.rollRelic(p, crate.k, rng, mult, nextId(), now)
 	p.weapons[w.id] = w
@@ -267,7 +293,7 @@ function CollectionLogic.spinOdds(): { any }
 end
 
 function CollectionLogic.canSpin(p: any, now: number): boolean
-	return int(p.spinAt, 0) <= now
+	return int(p.spinAt, 0) <= now or int(p.bonusSpins, 0) > 0
 end
 
 -- Rolls a prize and applies the profile-level part (crates, fragments, luck, timer).
@@ -288,7 +314,13 @@ function CollectionLogic.spin(p: any, now: number, rng: Rng, everySec: number?):
 			break
 		end
 	end
-	p.spinAt = now + (everySec or Collection.SpinEverySec)
+	-- The free timer is used first; bonus spins (streak, pass) don't restart it.
+	if int(p.spinAt, 0) <= now then
+		p.spinAt = now + (everySec or Collection.SpinEverySec)
+	else
+		p.bonusSpins -= 1
+	end
+	p.spinsTotal += 1
 	if prize.crate then
 		CollectionLogic.addCrate(p, prize.crate, now)
 	end

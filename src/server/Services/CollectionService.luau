@@ -71,7 +71,7 @@ function CollectionService.cashFor(player: Player, minutes: number): number
 	local p = DataService.get(player)
 	local perSec = FunService.incomePerSec(player)
 	local tier = math.clamp(p and p.unlockedTier or 1, 1, #Materials)
-	local floor = ForgeMath.valueFor(tier, 3, 2, false, 0, 1, cashMult(player)) / 20
+	local floor = ForgeMath.valueFor(tier, 3, 2, false, 0, 1, cashMult(player)) / 60
 	return math.floor(math.max(perSec, floor) * 60 * minutes)
 end
 
@@ -434,6 +434,7 @@ end
 function CollectionService.start()
 	-- Studio-only test hook (mock saves only): ServerStorage.FFDebugCollection:Fire(cmd, arg)
 	--   "rank" n · "crate" kind (ready at once) · "spin" (free spin ready) · "dream" (all parts)
+	--   "play" secs (play time) · "xp" n (season pass XP)
 	if game:GetService("RunService"):IsStudio() then
 		local hook = Instance.new("BindableEvent")
 		hook.Name = "FFDebugCollection"
@@ -447,6 +448,10 @@ function CollectionService.start()
 					elseif cmd == "crate" then
 						CollectionLogic.addCrate(p, arg or "wooden", CollectionService.now())
 						p.crates[#p.crates].at = CollectionService.now()
+					elseif cmd == "play" then
+						p.playSec = tonumber(arg) or 700
+					elseif cmd == "xp" then
+						p.pass.xp = tonumber(arg) or 1600
 					elseif cmd == "spin" then
 						p.spinAt = 0
 					elseif cmd == "dream" then

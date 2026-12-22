@@ -242,6 +242,7 @@ function Remotes.snapshot(player: Player): any?
 		meteorCharges = p.meteorCharges or 0,
 		meteorsDelivered = p.meteorsDelivered or 0,
 		collection = collectionSnapshot(p),
+		daily = svc("ReturnService") and safe(svc("ReturnService").snapshot, player, p) or nil,
 		journal = toArray(p.journal, MATERIAL_COUNT),
 		pets = pets,
 		equipped = p.equipped or {},
@@ -290,6 +291,9 @@ local FRIENDLY = {
 	NotOwned = "You don't own that yet", NotEnoughCoins = "Not enough cash", MaxTier = "You have every material!",
 	MaxLevel = "Already maxed", MaterialLocked = "Buy that material at the Ore Drill first",
 	InvalidMaterial = "Pick a material", InvalidClass = "Pick a weapon",
+	AlreadyClaimed = "Already claimed!", NotDone = "Finish it first!", NotReached = "Earn more pass XP first!",
+	NeedsPass = "That's on the premium track", DailiesLocked = "Play 10 minutes to open daily rewards!", PassLocked = "Rebirth once to open the season pass!",
+	InvalidQuest = "Pick a quest", InvalidTier = "Pick a tier",
 	NotReady = "Not ready yet!", ShelfFull = "Crate shelf is full!", InvalidSlot = "Pick a crate",
 	SpinLocked = "Rebirth once to unlock the Lucky Anvil!", BookLocked = "Rebirth twice to unlock the Collection Book!",
 	NotARelic = "Only relics are toys", MissingParts = "You still need all five parts!", AlreadyForged = "You already made it!",
@@ -497,6 +501,21 @@ handlers[A.ForgeDream] = function(player)
 		end
 	end
 	return ok, res
+end
+handlers[A.ClaimStreak] = function(player)
+	return call("ReturnService", "claimStreak", player)
+end
+handlers[A.ClaimQuest] = function(player, index)
+	if type(index) ~= "number" then
+		return false, "InvalidQuest"
+	end
+	return call("ReturnService", "claimQuest", player, index)
+end
+handlers[A.ClaimPass] = function(player, tier, premium)
+	if type(tier) ~= "number" then
+		return false, "InvalidTier"
+	end
+	return call("ReturnService", "claimPass", player, tier, premium == true)
 end
 handlers[A.SetShowcase] = function(player, slot, weaponId)
 	if not isInt(slot, 1, 8) or (weaponId ~= nil and (type(weaponId) ~= "string" or #weaponId > 64)) then

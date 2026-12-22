@@ -149,6 +149,7 @@ function ProductionService.settleOffline(player: Player): number
 	local elapsed = Economy.settleOffline(data, os.time(), Economy.rates(data, ProductionService.bonuses(player)))
 	-- WorkshopService settles offline display income from the same gap once loading finishes.
 	data.offlineGap = elapsed
+	data.offlineGapAuto = elapsed -- ReturnService pays the Apprentice's offline earnings from this
 	return elapsed
 end
 

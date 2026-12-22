@@ -90,6 +90,19 @@ function FunService.addHeat(player: Player, amount: number)
 	end
 end
 
+-- Auto-sell income per second over the window (heat and events included).
+function FunService.autoPerSec(player: Player): number
+	local s = stateOf(player)
+	local now = FunService.clock()
+	local total = 0
+	for _, e in s.earned do
+		if now - e.t <= Fun.IncomeWindowSec then
+			total += e.amount
+		end
+	end
+	return total / Fun.IncomeWindowSec
+end
+
 -- Real passive income per second over the window.
 function FunService.incomePerSec(player: Player): number
 	local s = stateOf(player)

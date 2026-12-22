@@ -28,6 +28,10 @@ Protocol.Actions = {
 	EquipToy = "EquipToy", -- (weaponId | nil) hold a relic's toy power
 	ClaimBook = "ClaimBook", -- () pay reached Collection Book milestones -> { granted }
 	ForgeDream = "ForgeDream", -- () forge the Starforged Blade once all five parts are done
+	-- Return hooks
+	ClaimStreak = "ClaimStreak", -- () today's login streak reward -> { day, reward, got }
+	ClaimQuest = "ClaimQuest", -- (index 1..3) a finished daily quest -> { reward, got, bonus?, bonusGot? }
+	ClaimPass = "ClaimPass", -- (tier, premium) a reached season pass tier -> { reward, got }
 	SetShowcase = "SetShowcase", -- (slot 1..8, weaponId | nil)
 	ToggleShowcase = "ToggleShowcase", -- (weaponId) first free podium / take down
 	CollectCash = "CollectCash", -- () at the cash collector
@@ -68,6 +72,7 @@ Protocol.Push = {
 	Merged = "Merged", -- { pets }
 	Steal = "Steal", -- { thief, victim (userIds), slot, outcome, deadline? } broadcast
 	Unlocked = "Unlocked", -- { material }
+	Welcome = "Welcome", -- { coins, secs, capped } offline earnings paid on join
 	Event = "Event", -- { kind: "meteor"|"goldRush"|"end", text, endsAt?, position? } server event banner
 }
 

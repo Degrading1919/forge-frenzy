@@ -29,6 +29,7 @@ local Config = script.Parent.Config
 local Balance = require(Config.Balance)
 local Fun = require(Config.Fun)
 local CollectionLogic = require(script.Parent.CollectionLogic)
+local ReturnLogic = require(script.Parent.ReturnLogic)
 local Materials = require(Config.Materials)
 local BuildPads = require(Config.BuildPads)
 local ForgeMath = require(script.Parent.ForgeMath)
@@ -277,6 +278,7 @@ function Economy.reconcile(p: Profile): Profile
 	p.meteorCharges = math.min(nonNegativeInt(p.meteorCharges, 0), 5)
 	p.meteorsDelivered = nonNegativeInt(p.meteorsDelivered, 0)
 	CollectionLogic.ensure(p)
+	ReturnLogic.ensure(p)
 	p.schemaVersion = Economy.SCHEMA_VERSION
 	return p
 end

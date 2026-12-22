@@ -180,6 +180,11 @@ function MeteorService.tryGrab(thief: Player, victim: Player): (boolean, string?
 	return true
 end
 
+-- Is a meteor on the ground right now? (Meteor Weekend only drops a new one when not.)
+function MeteorService.active(): boolean
+	return meteorModel ~= nil
+end
+
 function MeteorService.deliver(player: Player): boolean
 	local data = DataService.get(player)
 	if not data or not MeteorService.carrying[player] then
@@ -381,6 +386,27 @@ function MeteorService.start()
 		end)
 		hook.Parent = game:GetService("ServerStorage")
 	end
+	-- Meteor Weekend (Saturday and Sunday, UTC): a meteor every 45 seconds.
+	task.spawn(function()
+		local okR, Return = pcall(require, Shared.Config:WaitForChild("Return"))
+		local okL, ReturnLogic = pcall(require, Shared:WaitForChild("ReturnLogic"))
+		if not (okR and okL) then
+			return
+		end
+		task.wait(E.firstAfterSec / 4)
+		while true do
+			if ReturnLogic.isWeekend(os.time()) and not meteorModel and #Players:GetPlayers() > 0 then
+				local pos = MeteorService.startMeteor()
+				announce({ kind = "meteor", text = "☄️ METEOR WEEKEND! Grab a chunk!", position = pos, endsAt = workspace:GetServerTimeNow() + Return.Weekend.meteorEverySec })
+				task.delay(Return.Weekend.meteorEverySec, function()
+					if meteorModel then
+						clearMeteor()
+					end
+				end)
+			end
+			task.wait(Return.Weekend.meteorEverySec)
+		end
+	end)
 	-- Event schedule.
 	local i = 0
 	task.wait(E.firstAfterSec)

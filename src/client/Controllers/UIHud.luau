@@ -65,11 +65,12 @@ local function build()
 		Name = "Side",
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -8, 0.45, 0),
-		Size = UDim2.fromOffset(100, 420),
+		Size = UDim2.fromOffset(100, 640),
 		BackgroundTransparency = 1,
 		Parent = layer,
 	})
-	Theme.autoScale(side, 0.9)
+	-- Up to six buttons once everything is unlocked: always fit the column on screen (phones).
+	Theme.autoScale(side, 0.9, Vector2.new(110, 700))
 	local list = Theme.list(side, 10)
 	list.VerticalAlignment = Enum.VerticalAlignment.Center
 	ui.backpack = sideButton(side, 1, "🎒", "BAG", C.orange, function() Panels.toggle("Backpack") end)
@@ -78,6 +79,9 @@ local function build()
 	ui.pets.Visible = false -- unlocks at the first rebirth (one new system at a time)
 	ui.book = sideButton(side, 2.5, "📖", "BOOK", C.purple, function() Panels.toggle("Collection") end)
 	ui.book.Visible = false -- the Lucky Anvil and dream blade page open at the first rebirth
+	ui.daily = sideButton(side, 1, "📅", "DAILY", C.blue, function() Panels.toggle("Daily") end)
+	ui.daily.Visible = false -- opens after 10 minutes of play
+	ui.dailyDot = Theme.chip("!", C.red, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 4, 0, 6), Size = UDim2.fromOffset(30, 28), TextSize = 18, ZIndex = 6, Visible = false, Parent = ui.daily })
 	ui.bookDot = Theme.chip("!", C.red, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 4, 0, 6), Size = UDim2.fromOffset(30, 28), TextSize = 18, ZIndex = 6, Visible = false, Parent = ui.book })
 	sideButton(side, 3, "🛒", "SHOP", C.yellow, function() Panels.toggle("Shop") end)
 	sideButton(side, 4, "⚙️", "SET", C.grey, function() Panels.toggle("Settings") end)
@@ -130,6 +134,10 @@ local function onProfile(p)
 		end
 	end
 	ui.bookDot.Visible = ready and (p.evolutionRank or 0) >= 1
+	local d = p.daily
+	ui.daily.Visible = d ~= nil and d.open == true
+	local okD, Daily = pcall(require, script.Parent.UIDaily)
+	ui.dailyDot.Visible = okD and Daily.claimable(d, p.evolutionRank or 0) or false
 	M.refreshIncome()
 	local count = p.weaponCount or 0
 	ui.bagCount.Text = Theme.abbr(count)
