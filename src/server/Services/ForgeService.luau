@@ -61,6 +61,7 @@ type Session = {
 	id: string,
 	station: number,
 	mode: Mode,
+	resumeAuto: Mode?,
 	materialIndex: number,
 	classIndex: number,
 	timing: Economy.Timing,
@@ -145,7 +146,8 @@ local function firePhase(player: Player, session: Session, phase: string, reason
 end
 
 local function autoAllowed(data: Economy.Profile): boolean
-	return (data.weaponsForged or 0) >= Balance.forge.autoUnlockAfterForges
+	-- Fun pass: Auto Forge comes from the free Apprentice pad.
+	return type(data.pads) == "table" and data.pads.apprentice == true
 end
 
 local begin: (Player, any, any, Session?) -> (boolean, any)
@@ -197,6 +199,7 @@ begin = function(player: Player, station: any, mode: any, resumeOf: Session?): (
 	local list = stationsOf(player)
 	local now = ForgeService.clock()
 	local current = list[station]
+	local replacedAuto: string? = nil
 	if current and current ~= resumeOf then
 		local running = not current.done or now < current.readyAt - READY_TOLERANCE_SEC
 		if running and current.mode == "manual" then
@@ -204,6 +207,9 @@ begin = function(player: Player, station: any, mode: any, resumeOf: Session?): (
 		end
 		if running or current.auto then
 			-- Starting something new on a station replaces its auto loop cleanly.
+			if current.auto and current.mode ~= "manual" then
+				replacedAuto = current.mode
+			end
 			current.auto = false
 			current.done = true
 			firePhase(player, current, "cancelled", "Replaced")
@@ -282,6 +288,8 @@ begin = function(player: Player, station: any, mode: any, resumeOf: Session?): (
 		rolls = if paidAllowed and owns(player, "MultiForge") then 2 else 1,
 		endsAt = 0,
 		phaseName = "heat",
+		-- A hand forge on a station the Apprentice was running hands it back afterwards.
+		resumeAuto = if mode == "manual" then replacedAuto or (resumeOf and resumeOf.resumeAuto) else nil,
 	}
 	list[station] = session
 	recipe.auto = if mode ~= "manual" then mode else nil
@@ -419,6 +427,14 @@ complete = function(player: Player, station: number, sessionId: string)
 	ForgeService.delay(session.timing.revealSec, function()
 		if list[station] == session and not session.auto then
 			firePhase(player, session, "done")
+			if session.resumeAuto then
+				-- Give the hammer back to the Apprentice unless the player starts another hand forge.
+				ForgeService.delay(4, function()
+					if list[station] == session and DataService.get(player) == session.profile then
+						begin(player, station, session.resumeAuto)
+					end
+				end)
+			end
 		end
 	end)
 

@@ -17,9 +17,9 @@ local Evolution = {}
 Evolution.Name = "Evolution"
 
 -- Requirements (v2, docs/22): forge a batch of weapons and reach a fresh material tier.
-Evolution.BaseForges = 120
+Evolution.BaseForges = 40
 Evolution.ForgesPerRank = 60
-Evolution.BaseTier = 6
+Evolution.BaseTier = 4
 Evolution.TierPerRank = 2
 
 function Evolution.forgeRequirement(rank: number): number

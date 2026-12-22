@@ -27,12 +27,12 @@ tests["pad table is consistent: unique ids, real prerequisites, positive finite 
 		assert(not seen[pad.id], "duplicate " .. pad.id)
 		seen[pad.id] = true
 		assert(BuildPads.ById[pad.id] == pad)
-		assert(pad.cost > 0 and pad.cost == pad.cost and pad.cost < math.huge and pad.cost <= Balance.maxCoins, pad.id .. " cost")
+		assert((pad.cost > 0 or pad.price == 0) and pad.cost == pad.cost and pad.cost < math.huge and pad.cost <= Balance.maxCoins, pad.id .. " cost")
 		assert(pad.tier >= 1 and pad.tier <= #Materials and Materials[pad.costTier] ~= nil, pad.id .. " tier")
-		assert(table.find({ "podiums", "line", "forge", "decor" }, pad.kind), pad.id .. " kind")
+		assert(table.find({ "podiums", "line", "forge", "decor", "apprentice" }, pad.kind), pad.id .. " kind")
 		if pad.requires then
 			local required = BuildPads.ById[pad.requires]
-			assert(required and required.kind == pad.kind, pad.id .. " prerequisite must exist and be the same kind")
+			assert(required and (required.kind == pad.kind or required.kind == "apprentice"), pad.id .. " prerequisite must exist and be the same kind (or the starter Apprentice)")
 			assert(required.tier <= pad.tier, pad.id .. " prerequisite appears later than the pad")
 		end
 	end

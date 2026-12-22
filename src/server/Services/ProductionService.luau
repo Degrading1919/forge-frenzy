@@ -66,6 +66,13 @@ function ProductionService.bonuses(player: Player): Economy.Bonuses
 		local production = tonumber(evolution.production) or 0
 		table.insert(sources, { extract = production, smelt = production, prep = tonumber(evolution.prep) or 0 })
 	end
+	local data = DataService.get(player)
+	if data then
+		local BuildPads = require(game:GetService("ReplicatedStorage").Shared.Config.BuildPads) :: any
+		for _, bonus in BuildPads.bonuses(data.pads) do
+			table.insert(sources, bonus)
+		end
+	end
 	local monetization = service("MonetizationService")
 	if monetization then
 		for key, bonus in Balance.premiumBonuses do

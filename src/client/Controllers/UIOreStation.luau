@@ -50,7 +50,6 @@ local function tile(parent: Instance, m: number)
 			local ok = Kit.call("UnlockMaterial", m, line)
 			if ok then
 				Reveal.message("NEW METAL!", mat.name .. " unlocked!", mat.color, "⛏️", "Your ore line now mines it")
-				Net.call("TutorialStep", 4)
 			end
 		else
 			Theme.shake(b)

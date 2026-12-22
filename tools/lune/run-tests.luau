@@ -120,10 +120,10 @@ if not filter or ("balance-sync"):find(filter, 1, true) or ("curve"):find(filter
 			assert(ordered[i].valueMult > ordered[i - 1].valueMult, "value must rise with recipe size")
 		end
 	end)
-	check("every pad cost is positive and finite", function()
+	check("every pad cost is positive and finite (the free Apprentice is the one exception)", function()
 		assert(#BuildPads.List > 0)
 		for _, pad in BuildPads.List do
-			assert(finitePositive(pad.cost) and pad.cost <= Balance.maxCoins, pad.id)
+			assert((finitePositive(pad.cost) or pad.price == 0) and pad.cost <= Balance.maxCoins, pad.id)
 		end
 	end)
 	check("every egg cost is positive and finite and rises with its tier", function()

@@ -21,6 +21,7 @@ Protocol.Actions = {
 	-- Weapons
 	SellAll = "SellAll", -- (keepFrom?) at the sell booth; keeps displayed weapons
 	SellWeapons = "SellWeapons", -- ({ weaponId }) at the sell booth
+	SellFresh = "SellFresh", -- (weaponId) sell a just-forged weapon from the reveal, anywhere
 	SetShowcase = "SetShowcase", -- (slot 1..8, weaponId | nil)
 	ToggleShowcase = "ToggleShowcase", -- (weaponId) first free podium / take down
 	CollectCash = "CollectCash", -- () at the cash collector

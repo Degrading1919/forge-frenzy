@@ -244,7 +244,7 @@ local function updateMine(now: number)
 				seen[key] = true
 				billboard(key, pad, Vector2.new(170, 58), Vector3.new(0, 4, 0), 90)
 				local afford = (p.coins or 0) >= def.cost
-				setBoard(key, string.format("🏗️ %s\n%s", def.name, Theme.money(def.cost)), if afford then Theme.shade(C.green, -0.25) else C.panelDark)
+				setBoard(key, string.format("🏗️ %s\n%s", def.name, if def.cost == 0 then "FREE!" else Theme.money(def.cost)), if afford then Theme.shade(C.green, -0.25) else C.panelDark)
 				pad.Transparency = 0.15 + 0.2 * (0.5 + 0.5 * math.sin(now * 3))
 			end
 		end

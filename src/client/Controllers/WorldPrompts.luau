@@ -59,6 +59,19 @@ end
 -- feel like real places instead of remote menus.
 local openedFrom: { att: Attachment?, name: string? } = {}
 
+-- One new system at a time (fun pass): locked places say when they open instead of a menu.
+local LOCKED_TEXT = { pets = "🐾 Pets unlock after your first REBIRTH!", altar = "⭐ Forge 15 weapons to open the Rebirth Altar!" }
+local function gated(key: string, fn: (any) -> ())
+	return function(att)
+		local Fun = Common.config("Fun")
+		if Fun and not Fun.unlocked(key, State.profile) then
+			Toast.show(LOCKED_TEXT[key] or "Locked for now!", "info")
+			return
+		end
+		fn(att)
+	end
+end
+
 local function open(name: string, arg: any?)
 	return function(att: Attachment?)
 		if Reveal.isOpen() then return end
@@ -90,8 +103,13 @@ local function buyPad(padId: string)
 	local ok = Kit.call("BuyPad", padId)
 	if ok then
 		Sfx.play("upgrade")
-		Reveal.message("BUILT!", name or padId, Theme.Colors.green, "🏗️", "Your workshop is growing!")
-		Net.call("TutorialStep", 6)
+		if padId == "apprentice" then
+			-- He gets to work at once: Auto Forge on Forge 1 while you keep hammering for Heat.
+			Reveal.message("HIRED!", "Apprentice", Theme.Colors.green, "🧑‍🏭", "He forges and sells for you!")
+			Net.call("ForgeBegin", 1, "free")
+		else
+			Reveal.message("BUILT!", name or padId, Theme.Colors.green, "🏗️", "Your workshop is growing!")
+		end
 	end
 end
 
@@ -117,7 +135,13 @@ local function buildMine()
 			local forgeIndex = model:GetAttribute("ForgeIndex")
 			local lineIndex = model:GetAttribute("LineIndex")
 			if forgeIndex then
-				prompt(model:FindFirstChild("PromptPoint", true), "Forge", "Forge " .. forgeIndex, open("Forge", forgeIndex))
+				prompt(model:FindFirstChild("PromptPoint", true), "Forge", "Forge " .. forgeIndex, function(att)
+					if Reveal.isOpen() then return end
+					local Station = require(script.Parent.UIForgeStation)
+					if not Station.quickStart(forgeIndex) then
+						open("Forge", forgeIndex)(att)
+					end
+				end)
 			elseif lineIndex then
 				local drill = model:FindFirstChild("Drill")
 				local smelter = model:FindFirstChild("Smelter")
@@ -145,7 +169,7 @@ local function buildMine()
 			local padId = pad:GetAttribute("PadId")
 			if padId and pad:IsA("BasePart") then
 				local cost, name = padCost(padId)
-				prompt(pad:FindFirstChild("PromptPoint"), "Build " .. Theme.money(cost or 0), name or padId, function()
+				prompt(pad:FindFirstChild("PromptPoint"), if (cost or 0) == 0 then "Build FREE" else "Build " .. Theme.money(cost or 0), name or padId, function()
 					buyPad(padId)
 				end, { range = 9 })
 				onStep(pad, "pad:" .. padId, function()
@@ -291,13 +315,13 @@ local function buildHub()
 			if eggId then
 				local egg = Common.config("Eggs")
 				local row = egg and egg.ById and egg.ById[eggId]
-				prompt(stand:FindFirstChild("PromptPoint", true), "Open Egg", (row and row.name or eggId) .. "  " .. Theme.money(row and row.coinCost or 0), open("Hatch", eggId))
+				prompt(stand:FindFirstChild("PromptPoint", true), "Open Egg", (row and row.name or eggId) .. "  " .. Theme.money(row and row.coinCost or 0), gated("pets", open("Hatch", eggId)))
 			end
 		end
 	end
 	local altar = hub:FindFirstChild("EvolutionAltar")
 	if altar then
-		prompt(altar:FindFirstChild("PromptPoint", true), "Evolve", "Evolution Altar", open("Evolution"))
+		prompt(altar:FindFirstChild("PromptPoint", true), "Rebirth", "Rebirth Altar", gated("altar", open("Evolution")))
 	end
 	local stall = hub:FindFirstChild("MerchantStall")
 	if stall then

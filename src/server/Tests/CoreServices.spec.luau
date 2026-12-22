@@ -70,6 +70,7 @@ end
 -- Auto Forge unlocks after a few forges (the tutorial teaches it).
 local function autoReady(p: any)
 	p.weaponsForged = Balance.forge.autoUnlockAfterForges
+	p.pads.apprentice = true -- Auto Forge is the free Apprentice pad now
 end
 
 local tests = {}
@@ -144,26 +145,49 @@ tests["manual forge needs the player at the station"] = function()
 	end)
 end
 
-tests["Auto Forge is locked until a few forges have been done by hand"] = function()
-	assert(Balance.forge.autoUnlockAfterForges == 3)
+tests["Auto Forge needs the free Apprentice pad; forging by hand works from the start"] = function()
 	withForge(function(player, state)
 		local data = DataService.get(player)
-		for forged = 0, Balance.forge.autoUnlockAfterForges - 1 do
-			data.weaponsForged = forged
-			local ok, code = ForgeService.start(player, 1, "free")
-			assert(not ok and code == "AutoLocked", "forged " .. forged)
-			assert(ForgeService.session(player, 1) == nil)
+		data.weaponsForged = 50
+		local ok, code = ForgeService.start(player, 1, "free")
+		assert(not ok and code == "AutoLocked", "no apprentice yet")
+		assert(ForgeService.session(player, 1) == nil)
+		assert(ForgeService.start(player, 1, "manual"), "manual from the start")
+		ForgeService._completeNow(player, 1)
+		state.now += 10
+		data.pads.apprentice = true
+		local ok2, info = ForgeService.start(player, 1, "free")
+		assert(ok2 and info.sessionId, "the Apprentice unlocks Auto Forge")
+	end)
+end
+
+tests["a hand forge on the Apprentice's station hands it back to him afterwards"] = function()
+	withForge(function(player, state)
+		local data = DataService.get(player)
+		autoReady(data)
+		ForgeService.nearStation = function()
+			return true
 		end
-		-- the manual forge is available from the start and counts toward the unlock
-		data.weaponsForged = 0
-		for _ = 1, Balance.forge.autoUnlockAfterForges do
-			assert(ForgeService.start(player, 1, "manual"))
-			ForgeService._completeNow(player, 1)
-			state.now += 10
+		assert(ForgeService.start(player, 1, "free"))
+		assert(ForgeService.start(player, 1, "manual"), "the player can take over")
+		local session = ForgeService.session(player, 1)
+		assert(session and session.mode == "manual" and session.resumeAuto == "free")
+		ForgeService._completeNow(player, 1)
+		-- run every queued timer until the station is back on auto
+		for _ = 1, 20 do
+			local timers = state.timers
+			state.timers = {}
+			state.now += 5
+			for _, t in timers do
+				t()
+			end
+			local now = ForgeService.session(player, 1)
+			if now and now.mode == "free" then
+				break
+			end
 		end
-		assert(data.weaponsForged == 3)
-		local ok, info = ForgeService.start(player, 1, "free")
-		assert(ok and info.sessionId, "three forges unlock Auto Forge")
+		local back = ForgeService.session(player, 1)
+		assert(back and back.mode == "free" and back.auto, "the Apprentice is forging again")
 	end)
 end
 

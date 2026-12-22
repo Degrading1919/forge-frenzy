@@ -344,6 +344,18 @@ function M.chooseMode(mode: string)
 	M.refresh()
 end
 
+-- First forges skip the menu: walk up, press, hammer (money in seconds).
+function M.quickStart(index: number): boolean
+	local p = profile()
+	if not p or (p.weaponsForged or 0) >= 3 or ForgeGame.isActive() then
+		return false
+	end
+	station = index
+	modeChoice[station] = "off"
+	M.begin()
+	return true
+end
+
 function M.begin()
 	local p = profile()
 	if not p then return end
@@ -361,7 +373,6 @@ function M.begin()
 		if ok then
 			Panels.close(true)
 			Toast.show("AUTO FORGE ON! Forge " .. station .. " is working", "good")
-			Net.call("TutorialStep", 5)
 		end
 	end
 end
@@ -419,14 +430,28 @@ function M.init()
 		end
 		local p = profile()
 		local slot = p and freeSlot(p)
+		local total = w.v or 0
+		for _, x in extras do
+			total += x.v or 0
+		end
 		Reveal.weapon(w, {
 			extras = extras,
+			-- Money in seconds: sell straight from the reveal, no walk to town.
+			sellValue = total,
+			onSell = function()
+				local got = 0
+				for _, x in { w, table.unpack(extras) } do
+					local ok, res = Kit.call("SellFresh", x.id)
+					if ok and type(res) == "table" then
+						got += res.coins or 0
+					end
+				end
+			end,
 			onDisplay = if slot then function()
 				Kit.call("SetShowcase", slot, w.id)
 				Toast.show("On display! It earns cash every second", "good")
 			end else nil,
 		})
-		Net.call("TutorialStep", 1)
 	end
 	Net.on("ForgeResult", onResult)
 	Net.on("ForgePhase", function(info)

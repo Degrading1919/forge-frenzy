@@ -207,7 +207,8 @@ function Remotes.snapshot(player: Player): any?
 		showcaseSlots = safe(Economy.showcaseSlots, p) or 2,
 		carried = carriedList,
 		bank = p.bank or 0,
-		incomePerSec = Workshop and safe(Workshop.incomePerSec, player) or 0,
+		incomePerSec = (svc("FunService") and safe(svc("FunService").incomePerSec, player)) or (Workshop and safe(Workshop.incomePerSec, player)) or 0,
+		playSec = p.playSec or 0,
 		journal = toArray(p.journal, MATERIAL_COUNT),
 		pets = pets,
 		equipped = p.equipped or {},
@@ -256,7 +257,7 @@ local FRIENDLY = {
 	NotOwned = "You don't own that yet", NotEnoughCoins = "Not enough cash", MaxTier = "You have every material!",
 	MaxLevel = "Already maxed", MaterialLocked = "Buy that material at the Ore Drill first",
 	InvalidMaterial = "Pick a material", InvalidClass = "Pick a weapon",
-	AutoLocked = "Forge 3 weapons by hand to unlock Auto Forge", TooFar = "Walk closer first",
+	AutoLocked = "Build the free Apprentice pad first!", NotFresh = "Sell it at the booth in town!", TooFar = "Walk closer first",
 	UnlockPrevious = "Buy the material before it first", AlreadyUnlocked = "You already have it",
 	PadLocked = "Unlock more materials to build this", AlreadyBuilt = "Already built",
 	NothingSold = "Nothing to sell", NothingToCollect = "No cash yet",
@@ -417,6 +418,18 @@ handlers[A.SellWeapons] = function(player, ids)
 	local Forge = svc("ForgeService")
 	local mult = Forge and safe(Forge.cashMultiplier, player) or 1
 	local ok, res = call("ForgeService", "sellWeapons", player, ids, carriedOf(player), mult)
+	if ok then
+		Remotes.push(player, Protocol.Push.Sold, { coins = res.coins, count = #res.sold })
+	end
+	return ok, res
+end
+handlers[A.SellFresh] = function(player, weaponId)
+	if type(weaponId) ~= "string" or #weaponId > 64 then
+		return false, "Invalid weapon"
+	end
+	local Forge = svc("ForgeService")
+	local mult = Forge and safe(Forge.cashMultiplier, player) or 1
+	local ok, res = call("FunService", "sellFresh", player, weaponId, mult)
 	if ok then
 		Remotes.push(player, Protocol.Push.Sold, { coins = res.coins, count = #res.sold })
 	end

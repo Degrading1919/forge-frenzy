@@ -74,7 +74,8 @@ local function build()
 	list.VerticalAlignment = Enum.VerticalAlignment.Center
 	ui.backpack = sideButton(side, 1, "🎒", "BAG", C.orange, function() Panels.toggle("Backpack") end)
 	ui.bagCount = Theme.chip("0", C.red, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 4, 0, 6), Size = UDim2.fromOffset(46, 28), TextSize = 18, ZIndex = 6, Parent = ui.backpack })
-	sideButton(side, 2, "🐾", "PETS", C.pink, function() Panels.toggle("Pets") end)
+	ui.pets = sideButton(side, 2, "🐾", "PETS", C.pink, function() Panels.toggle("Pets") end)
+	ui.pets.Visible = false -- unlocks at the first rebirth (one new system at a time)
 	sideButton(side, 3, "🛒", "SHOP", C.yellow, function() Panels.toggle("Shop") end)
 	sideButton(side, 4, "⚙️", "SET", C.grey, function() Panels.toggle("Settings") end)
 
@@ -110,17 +111,26 @@ local function onProfile(p)
 		Theme.tween(ui.pillScale, 0.25, { Scale = 1 }, Enum.EasingStyle.Back)
 	end
 	lastCoins = targetCoins
-	local income = p.incomePerSec or 0
-	ui.income.Text = string.format("%s  ·  bank %s", Theme.moneyRate(income), Theme.money(p.bank or 0))
-	ui.income.Visible = income > 0 or (p.bank or 0) > 0
+	ui.bank = p.bank or 0
+	ui.pets.Visible = (p.evolutionRank or 0) >= 1
+	M.refreshIncome()
 	local count = p.weaponCount or 0
 	ui.bagCount.Text = Theme.abbr(count)
 	ui.bagCount.Visible = count > 0
 	ui.bagCount.BackgroundColor3 = if count >= (p.maxWeapons or 250) then C.red else C.blue
 end
 
+-- Real passive cash per second over the last 30 s (server attribute IncomePerSec).
+function M.refreshIncome()
+	local income = Players.LocalPlayer:GetAttribute("IncomePerSec") or 0
+	local bank = ui.bank or 0
+	ui.income.Text = if bank > 0 then string.format("%s  ·  bank %s", Theme.moneyRate(income), Theme.money(bank)) else Theme.moneyRate(income)
+	ui.income.Visible = income > 0 or bank > 0
+end
+
 function M.init()
 	build()
+	Players.LocalPlayer:GetAttributeChangedSignal("IncomePerSec"):Connect(M.refreshIncome)
 end
 
 function M.start()

@@ -24,11 +24,13 @@ local Materials = require(script.Parent.Materials)
 export type Pad = {
 	id: string,
 	name: string,
-	kind: "podiums" | "line" | "forge" | "decor",
+	kind: "podiums" | "line" | "forge" | "decor" | "apprentice",
 	tier: number,
 	costTier: number,
 	costFactor: number,
 	requires: string?,
+	price: number?,
+	bonus: { [string]: number }?,
 	cost: number,
 }
 
@@ -40,7 +42,15 @@ local function roundPrice(cost: number): number
 	return math.floor(cost / magnitude + 0.5) * magnitude
 end
 
+-- Fun pass: the first pad is free (the Apprentice brings Auto Forge), and four cheap pads fill
+-- the first minutes so something new can be built every 30 to 60 seconds. `price` overrides
+-- the material-based price; `bonus` adds a workshop bonus family while the pad is built.
 local list = {
+	{ id = "apprentice", name = "Apprentice", kind = "apprentice", tier = 1, costTier = 1, costFactor = 0, price = 0 },
+	{ id = "bellows", name = "Bellows", kind = "decor", tier = 1, costTier = 1, costFactor = 0, price = 25, bonus = { prep = 0.1 }, requires = "apprentice" },
+	{ id = "quench_barrel", name = "Quench Barrel", kind = "decor", tier = 1, costTier = 1, costFactor = 0, price = 60, bonus = { prep = 0.1 }, requires = "bellows" },
+	{ id = "weapon_wall", name = "Weapon Wall", kind = "decor", tier = 2, costTier = 2, costFactor = 0.8, requires = "quench_barrel" },
+	{ id = "lanterns", name = "Lanterns", kind = "decor", tier = 3, costTier = 3, costFactor = 0.15 },
 	{ id = "podiums_1", name = "Display Podiums", kind = "podiums", tier = 2, costTier = 2, costFactor = 0.5 },
 	{ id = "forge_2", name = "Forge #2", kind = "forge", tier = 3, costTier = 3, costFactor = 0.8 },
 	{ id = "decor_banners", name = "Banners", kind = "decor", tier = 3, costTier = 3, costFactor = 0.25 },
@@ -66,7 +76,7 @@ BuildPads.MaxForges = 3
 
 for _, row in list do
 	local pad = row :: any
-	pad.cost = roundPrice(pad.costFactor * Materials[pad.costTier].unlockCost)
+	pad.cost = if pad.price then pad.price else roundPrice(pad.costFactor * Materials[pad.costTier].unlockCost)
 	assert(BuildPads.ById[pad.id] == nil, "duplicate pad " .. pad.id)
 	table.insert(BuildPads.List, pad)
 	BuildPads.ById[pad.id] = pad
@@ -104,6 +114,17 @@ function BuildPads.available(pad: Pad, pads: { [string]: any }?, highestTier: nu
 		return false
 	end
 	return pad.requires == nil or (pads ~= nil and pads[pad.requires] == true)
+end
+
+-- Bonus families from built pads (Bellows, Quench Barrel), for ProductionService.bonuses.
+function BuildPads.bonuses(pads: { [string]: any }?): { { [string]: number } }
+	local out = {}
+	for _, pad in BuildPads.List do
+		if pad.bonus and pads and pads[pad.id] then
+			table.insert(out, pad.bonus)
+		end
+	end
+	return out
 end
 
 return BuildPads

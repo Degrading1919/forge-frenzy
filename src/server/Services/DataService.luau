@@ -17,7 +17,7 @@ local mode, storeName, apiState = "Unavailable", DataService.STORE_NAME, "NotRea
 local deps: any = {
 	clock = os.clock, now = os.time, wait = task.wait,
 	isStudio = function() return game:GetService("RunService"):IsStudio() end,
-	forceMock = function() return game:GetAttribute("ForgeFrenzyForceMock") == true end,
+	forceMock = function() return game:GetAttribute("ForgeFrenzyForceMock") == true or workspace:GetAttribute("ForgeFrenzyForceMock") == true end,
 	setGameAttribute = function(key, value) game:SetAttribute(key, value) end,
 	setPlayerAttribute = function(player, key, value) player:SetAttribute(key, value) end,
 	settleOffline = function(player)

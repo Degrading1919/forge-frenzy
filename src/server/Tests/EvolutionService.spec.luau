@@ -45,6 +45,7 @@ local function profile()
 	p.coins = 50_000
 	p.highestWeaponValue = 900
 	p.unlockedTier = 4
+	p.pads.apprentice = true -- a mid-game player has the free Apprentice
 	p.lines[1].m = 4
 	p.stations[1].m = 4
 	p.selectedMaterial = 4
@@ -77,15 +78,16 @@ end
 local tests = {}
 
 tests["requirements are literal: forges and a material to unlock, capped at tier 32"] = function()
-	assert(Evolution.BaseForges == 120 and Evolution.ForgesPerRank == 60 and Evolution.BaseTier == 6 and Evolution.TierPerRank == 2)
-	assert(Evolution.forgeRequirement(0) == 120 and Evolution.tierRequirement(0) == 6)
-	assert(Evolution.forgeRequirement(1) == 180 and Evolution.tierRequirement(1) == 8)
-	assert(Evolution.forgeRequirement(3) == 300 and Evolution.tierRequirement(3) == 12)
-	assert(Evolution.tierRequirement(13) == 32 and Evolution.tierRequirement(14) == 32 and Evolution.tierRequirement(40) == 32)
+	-- Fun pass: the first rebirth lands at about 10 to 15 minutes (40 forges, Iron).
+	assert(Evolution.BaseForges == 40 and Evolution.ForgesPerRank == 60 and Evolution.BaseTier == 4 and Evolution.TierPerRank == 2)
+	assert(Evolution.forgeRequirement(0) == 40 and Evolution.tierRequirement(0) == 4)
+	assert(Evolution.forgeRequirement(1) == 100 and Evolution.tierRequirement(1) == 6)
+	assert(Evolution.forgeRequirement(3) == 220 and Evolution.tierRequirement(3) == 10)
+	assert(Evolution.tierRequirement(14) == 32 and Evolution.tierRequirement(15) == 32 and Evolution.tierRequirement(40) == 32)
 	local req = Logic.requirements(2)
-	assert(req.forged == 240 and req.tier == 10)
+	assert(req.forged == 160 and req.tier == 8)
 	for rank = 0, 60 do
-		assert(Evolution.tierRequirement(rank) <= #Materials and Evolution.tierRequirement(rank) >= 6)
+		assert(Evolution.tierRequirement(rank) <= #Materials and Evolution.tierRequirement(rank) >= 4)
 	end
 end
 
@@ -104,20 +106,22 @@ tests["tierForCoins follows cumulative unlock costs but does not decide eligibil
 	assert(not Logic.eligible(p), "no coins-earned path to the tier requirement")
 end
 
-tests["fresh profile is not eligible; 120 forges plus a tier-6 material is"] = function()
+tests["fresh profile is not eligible; 40 forges plus a tier-4 material is"] = function()
 	local p = profile()
 	assert(not Logic.eligible(p))
-	play(p, 119, 0, 6)
-	assert(not Logic.eligible(p), "119 forges should not qualify")
+	play(p, 39, 0, 4)
+	assert(not Logic.eligible(p), "39 forges should not qualify")
 	play(p, 1, 0)
 	assert(Logic.eligible(p))
 	local q = profile()
-	play(q, 120, 0, 5)
-	assert(not Logic.eligible(q), "tier 5 is short of tier 6")
+	q.unlockedTier = 3
+	play(q, 40, 0, 3)
+	assert(not Logic.eligible(q), "tier 3 is short of tier 4")
 end
 
 tests["forges alone do not qualify without the material, and the material alone does not qualify"] = function()
 	local p = profile()
+	p.unlockedTier = 3
 	play(p, 1000, 3000, 3)
 	assert(not Logic.eligible(p))
 	local q = profile()
@@ -202,20 +206,20 @@ tests["evolving again immediately fails and leaves the profile untouched"] = fun
 	assert(deepEqual(snapshot, p))
 end
 
-tests["rank 1 needs 180 fresh forges and a fresh tier-8 material"] = function()
+tests["rank 1 needs 100 fresh forges and a fresh tier-6 material"] = function()
 	local p = profile()
 	play(p, 120, 0, 6)
 	assert(Logic.evolve(p, false, 1))
 	assert(Logic.progress(p).forged == 0 and Logic.progress(p).tier == 1)
-	play(p, 179, 0, 8)
+	play(p, 99, 0, 6)
 	assert(not Logic.eligible(p))
 	play(p, 1, 0)
 	assert(Logic.eligible(p))
 	local q = profile()
 	play(q, 120, 0, 6)
 	Logic.evolve(q, false, 1)
-	play(q, 500, 0, 7)
-	assert(not Logic.eligible(q), "plenty of forges, but tier 7 is short of tier 8")
+	play(q, 500, 0, 5)
+	assert(not Logic.eligible(q), "plenty of forges, but tier 5 is short of tier 6")
 end
 
 tests["protected evolution needs a charge and consumes exactly one"] = function()
@@ -242,7 +246,7 @@ end
 
 tests["protected evolution cannot chain on a retained material and cash"] = function()
 	local p = profile()
-	play(p, 120, 0, 20) -- far above the rank-0 tier gate of 6
+	play(p, 120, 0, 20) -- far above the rank-0 tier gate of 4
 	p.coins = 1e15 -- huge retained bank
 	Logic.addCharges(p, 5)
 	assert(Logic.evolve(p, true, 1))
@@ -312,7 +316,7 @@ tests["status preview lists every reset and nothing for protected"] = function()
 	local s = Logic.status(p)
 	assert(#s.preview.normal.resets == #Evolution.Resets)
 	assert(#s.preview.protected.resets == 0)
-	assert(s.requirements.forged == 120 and s.requirements.tier == 6)
+	assert(s.requirements.forged == 40 and s.requirements.tier == 4)
 	assert(s.eligible == false and s.progress.tier == 4)
 	assert(s.nextBonuses.cash == 1.5 and s.bonuses.cash == 1)
 	play(p, 120, 0, 6)
