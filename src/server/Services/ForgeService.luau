@@ -397,6 +397,10 @@ complete = function(player: Player, station: number, sessionId: string)
 	if (tonumber(data.luckUntil) or 0) > os.time() then
 		luck *= 2
 	end
+	-- Lucky x2 pass (paid random: only owned where allowed; odds shown in the store).
+	if owns(player, "LuckyX2") then
+		luck *= 2
+	end
 	local recipe = data.stations[station]
 	local rolls = if session.rolls > 1 and paidAllowed and owns(player, "MultiForge") then 2 else 1
 	-- A delivered meteor chunk powers the next hand forge (Meteor Forge).

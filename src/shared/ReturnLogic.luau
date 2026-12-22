@@ -102,6 +102,7 @@ function ReturnLogic.ensure(p: any, now: number?)
 	p.pass.free = int(p.pass.free, 0)
 	p.pass.prem = int(p.pass.prem, 0)
 	p.pass.playMark = int(p.pass.playMark, 0)
+	p.pass.premiumSeason = int(p.pass.premiumSeason, 0) -- the season a Season Pass was bought for
 	if type(p.league) ~= "table" then
 		p.league = {}
 	end

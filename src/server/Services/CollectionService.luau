@@ -374,6 +374,13 @@ local function sign(host: BasePart, text: string, offset: Vector3, size: Vector2
 	g.Parent = host
 end
 
+-- Shared with StoreService (pass pads, purchases).
+CollectionService.nextIdFor = nextIdFor
+CollectionService.cashMult = cashMult
+CollectionService.hubSpot = hubSpot
+CollectionService.part = part
+CollectionService.sign = sign
+
 function CollectionService.buildHub()
 	local world = Workspace:FindFirstChild("World")
 	local hub = world and world:FindFirstChild("Hub")
@@ -448,6 +455,8 @@ function CollectionService.start()
 					elseif cmd == "crate" then
 						CollectionLogic.addCrate(p, arg or "wooden", CollectionService.now())
 						p.crates[#p.crates].at = CollectionService.now()
+					elseif cmd == "crateWait" then
+						CollectionLogic.addCrate(p, tostring(arg or "iron"), CollectionService.now())
 					elseif cmd == "play" then
 						p.playSec = tonumber(arg) or 700
 					elseif cmd == "xp" then

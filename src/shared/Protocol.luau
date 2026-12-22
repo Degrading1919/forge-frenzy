@@ -32,6 +32,8 @@ Protocol.Actions = {
 	ClaimStreak = "ClaimStreak", -- () today's login streak reward -> { day, reward, got }
 	ClaimQuest = "ClaimQuest", -- (index 1..3) a finished daily quest -> { reward, got, bonus?, bonusGot? }
 	ClaimPass = "ClaimPass", -- (tier, premium) a reached season pass tier -> { reward, got }
+	PickRelic = "PickRelic", -- (relicId) spends a Pick Your Relic token -> weapon
+	OfferShown = "OfferShown", -- (productKey) the client put the popup offer on screen
 	SetShowcase = "SetShowcase", -- (slot 1..8, weaponId | nil)
 	ToggleShowcase = "ToggleShowcase", -- (weaponId) first free podium / take down
 	CollectCash = "CollectCash", -- () at the cash collector
@@ -73,6 +75,8 @@ Protocol.Push = {
 	Steal = "Steal", -- { thief, victim (userIds), slot, outcome, deadline? } broadcast
 	Unlocked = "Unlocked", -- { material }
 	Welcome = "Welcome", -- { coins, secs, capped } offline earnings paid on join
+	Purchased = "Purchased", -- { key, name, coins, spins?, weapons?, relicTokens?, test } a store grant
+	Offer = "Offer", -- { key } a paced popup offer (the client shows it when the player is free)
 	Event = "Event", -- { kind: "meteor"|"goldRush"|"end", text, endsAt?, position? } server event banner
 }
 

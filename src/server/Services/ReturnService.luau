@@ -260,7 +260,7 @@ local function onLoaded(player: Player, p: any)
 	-- Offline earnings from the Apprentice.
 	local gap = tonumber(p.offlineGapAuto) or 0
 	p.offlineGapAuto = nil
-	local cash, secs = ReturnLogic.offlineCash(p.autoPerSec or 0, gap, owns(player, "SeasonPass"))
+	local cash, secs = ReturnLogic.offlineCash(p.autoPerSec or 0, gap, owns(player, "LongOffline"))
 	if cash > 0 then
 		local paid = Economy.addEarnings(p, cash, "bank")
 		DataService.markDirty(player)

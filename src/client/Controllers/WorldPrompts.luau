@@ -103,6 +103,11 @@ local function buyPad(padId: string)
 	local p = State.profile
 	if cost and p and (p.coins or 0) < cost then
 		Toast.show(string.format("%s costs %s. Keep forging!", name or "This", Theme.money(cost)), "bad")
+		-- Moment offer (small, closable; only when the shop is open).
+		local okS, Store = pcall(require, script.Parent.UIStore)
+		if okS and Store.moment then
+			Store.moment("Want it sooner? 15 minutes of cash now.", "CashPack15")
+		end
 		return
 	end
 	local ok = Kit.call("BuyPad", padId)

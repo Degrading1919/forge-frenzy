@@ -14,6 +14,22 @@ local CollectionLogic = {}
 
 type Rng = { NextNumber: (any) -> number, NextInteger: (any, number, number) -> number }
 
+-- Session-only perks from passes (Extra Crate Slot, Faster Timers), set by the server each
+-- second. Weak-keyed by profile and never saved.
+local perks: { [any]: { extraSlot: boolean?, fastTimers: boolean? } } = setmetatable({}, { __mode = "k" }) :: any
+function CollectionLogic.setPerks(p: any, t: any)
+	perks[p] = t
+end
+function CollectionLogic.shelfSlots(p: any): number
+	local t = perks[p]
+	return Collection.ShelfSlots + (if t and t.extraSlot then 1 else 0)
+end
+local function unsealFor(p: any, def: any): number
+	local t = perks[p]
+	return if t and t.fastTimers then math.floor(def.unsealSec / 2) else def.unsealSec
+end
+CollectionLogic.MaxBonusSpins = 100
+
 local function int(v: any, fallback: number): number
 	if type(v) ~= "number" or v ~= v or v == math.huge or v == -math.huge then
 		return fallback
@@ -40,7 +56,7 @@ function CollectionLogic.ensure(p: any)
 	p.forgePity = int(p.forgePity, 0)
 	p.whiteHotSec = int(p.whiteHotSec, 0)
 	p.bookClaimed = int(p.bookClaimed, 0)
-	p.bonusSpins = math.min(int(p.bonusSpins, 0), 20)
+	p.bonusSpins = math.min(int(p.bonusSpins, 0), CollectionLogic.MaxBonusSpins)
 	p.spinsTotal = int(p.spinsTotal, 0)
 	p.cratesOpened = int(p.cratesOpened, 0)
 	if p.aura ~= nil and type(p.aura) ~= "string" then
@@ -178,11 +194,11 @@ function CollectionLogic.addCrate(p: any, kind: string, now: number): (boolean, 
 	if type(p.crates) ~= "table" then
 		p.crates = {}
 	end
-	if #p.crates >= Collection.ShelfSlots then
+	if #p.crates >= CollectionLogic.shelfSlots(p) then
 		p.starFragments = int(p.starFragments, 0) + def.fragments
 		return false, "ShelfFull"
 	end
-	table.insert(p.crates, { k = kind, at = now + def.unsealSec })
+	table.insert(p.crates, { k = kind, at = now + unsealFor(p, def) })
 	return true
 end
 
@@ -252,13 +268,15 @@ function CollectionLogic.rollRelic(p: any, kind: string, rng: Rng, mult: number?
 	return makeRelic(p, relic, rarity, rng, mult, id, now)
 end
 
--- A chosen relic (season pass rewards), Epic, no mutation. Goes straight into the backpack.
-function CollectionLogic.grantRelic(p: any, relicId: string, mult: number?, nextId: () -> string, now: number): any?
+-- A chosen relic (season pass, Pick Your Relic, Weekly Mythic), Epic unless `rarity` says
+-- otherwise, no mutation. Goes straight into the backpack.
+function CollectionLogic.grantRelic(p: any, relicId: string, mult: number?, nextId: () -> string, now: number, rarity: number?): any?
 	local relic = Collection.RelicById[relicId]
 	if not relic then
 		return nil
 	end
-	local w = makeRelic(p, relic, Collection.EPIC, nil :: any, mult, nextId(), now)
+	local w = makeRelic(p, relic, rarity or Collection.EPIC, nil :: any, mult, nextId(), now)
+	p.highestWeaponValue = math.max(tonumber(p.highestWeaponValue) or 0, w.v)
 	p.weapons[w.id] = w
 	CollectionLogic.record(p, w)
 	return w
@@ -275,14 +293,49 @@ function CollectionLogic.openCrate(p: any, slot: any, now: number, rng: Rng, mul
 		return false, "NotReady"
 	end
 	table.remove(p.crates, slot)
+	return true, CollectionLogic.openNow(p, crate.k, now, rng, mult, nextId)
+end
+
+-- Opens a crate of `kind` straight away (shelf crates once ready, bought Royal crates).
+function CollectionLogic.openNow(p: any, kind: string, now: number, rng: Rng, mult: number?, nextId: () -> string): any
+	CollectionLogic.ensure(p)
 	p.cratesOpened = int(p.cratesOpened, 0) + 1
-	local def = Collection.Crates[crate.k]
-	local w = CollectionLogic.rollRelic(p, crate.k, rng, mult, nextId(), now)
+	local def = Collection.Crates[kind]
+	local w = CollectionLogic.rollRelic(p, kind, rng, mult, nextId(), now)
 	p.weapons[w.id] = w
 	p.starFragments += def.fragments
 	p.highestWeaponValue = math.max(tonumber(p.highestWeaponValue) or 0, w.v)
 	CollectionLogic.record(p, w)
-	return true, { weapon = w, fragments = def.fragments, kind = crate.k }
+	return { weapon = w, fragments = def.fragments, kind = kind }
+end
+
+-- The shelf crate a skip with up to `maxLeft` seconds would finish: `slot` when it fits,
+-- otherwise the waiting crate with the most time left that still fits. nil when none fits.
+function CollectionLogic.skipTarget(p: any, now: number, maxLeft: number, slot: any?): number?
+	CollectionLogic.ensure(p)
+	local function fits(i: number): boolean
+		local c = p.crates[i]
+		return c ~= nil and c.at > now and c.at - now <= maxLeft
+	end
+	if type(slot) == "number" and fits(slot) then
+		return slot
+	end
+	local best, bestLeft = nil, -1
+	for i, c in p.crates do
+		if fits(i) and c.at - now > bestLeft then
+			best, bestLeft = i, c.at - now
+		end
+	end
+	return best
+end
+
+function CollectionLogic.skipCrate(p: any, now: number, maxLeft: number, slot: any?): (boolean, number?)
+	local target = CollectionLogic.skipTarget(p, now, maxLeft, slot)
+	if not target then
+		return false, nil
+	end
+	p.crates[target].at = now
+	return true, target
 end
 
 --------------------------------------------------------------------------------

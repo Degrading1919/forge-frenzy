@@ -136,6 +136,7 @@ local function collectionSnapshot(p: any): any
 		dream = CL.dreamProgress(p),
 		starforged = p.starforged,
 		toy = p.toy,
+		bonusSpins = p.bonusSpins,
 	}
 end
 
@@ -243,6 +244,7 @@ function Remotes.snapshot(player: Player): any?
 		meteorsDelivered = p.meteorsDelivered or 0,
 		collection = collectionSnapshot(p),
 		daily = svc("ReturnService") and safe(svc("ReturnService").snapshot, player, p) or nil,
+		store = svc("StoreService") and safe(svc("StoreService").snapshot, player, p) or nil,
 		journal = toArray(p.journal, MATERIAL_COUNT),
 		pets = pets,
 		equipped = p.equipped or {},
@@ -294,6 +296,11 @@ local FRIENDLY = {
 	AlreadyClaimed = "Already claimed!", NotDone = "Finish it first!", NotReached = "Earn more pass XP first!",
 	NeedsPass = "That's on the premium track", DailiesLocked = "Play 10 minutes to open daily rewards!", PassLocked = "Rebirth once to open the season pass!",
 	InvalidQuest = "Pick a quest", InvalidTier = "Pick a tier",
+	AlreadyOwned = "You already have that!", AlreadyOwnPart = "You already own part of this bundle", AlreadyBought = "You already got that one",
+	CratesLocked = "Rebirth twice to open the Crate Shelf!", NoCrateToSkip = "No crate is waiting for that", TooManySpins = "You have lots of spins saved already!",
+	NoToken = "Buy Pick Your Relic first", InvalidRelic = "Pick a relic", InvalidProduct = "That's not in the shop", NoOffer = "That offer is gone",
+	["store not live"] = "The shop opens soon!", ["product not configured"] = "The shop opens soon!", ["not available in your region"] = "Not available for your account",
+	["retired"] = "That's not in the shop anymore", ["already owned"] = "You already have that!",
 	NotReady = "Not ready yet!", ShelfFull = "Crate shelf is full!", InvalidSlot = "Pick a crate",
 	SpinLocked = "Rebirth once to unlock the Lucky Anvil!", BookLocked = "Rebirth twice to unlock the Collection Book!",
 	NotARelic = "Only relics are toys", MissingParts = "You still need all five parts!", AlreadyForged = "You already made it!",
@@ -669,20 +676,42 @@ handlers[A.Leaderboards] = function(_player)
 	boardCache = { at = os.clock(), data = data }
 	return true, data
 end
-handlers[A.Purchase] = function(player, key)
-	if type(key) ~= "string" or #key > 48 then
+handlers[A.Purchase] = function(player, key, slot)
+	if type(key) ~= "string" or #key > 48 or (slot ~= nil and not isInt(slot, 1, 8)) then
 		return false, "Invalid product"
 	end
-	return call("MonetizationService", "prompt", player, key)
+	return call("MonetizationService", "prompt", player, key, { slot = slot })
 end
-handlers[A.DevGrant] = function(player, key)
+handlers[A.DevGrant] = function(player, key, slot)
 	if not RunService:IsStudio() then
 		return false, "Test entitlements only work in Studio"
 	end
-	if type(key) ~= "string" or #key > 48 then
+	if type(key) ~= "string" or #key > 48 or (slot ~= nil and not isInt(slot, 1, 8)) then
 		return false, "Invalid product"
 	end
+	-- A Studio test buy follows the same "does this make sense now" rules as a real one.
+	local Store = svc("StoreService")
+	local Products = ReplicatedStorage.Shared.Config:FindFirstChild("Products")
+	local def = Products and (require(Products) :: any).ByKey[key]
+	if Store and def and not def.retired then
+		local ok, why = Store.check(player, key, slot)
+		if not ok then
+			return false, why
+		end
+	end
 	return call("MonetizationService", "grantDev", player, key)
+end
+handlers[A.PickRelic] = function(player, relicId)
+	if type(relicId) ~= "string" or #relicId > 48 then
+		return false, "InvalidRelic"
+	end
+	return call("StoreService", "pickRelic", player, relicId)
+end
+handlers[A.OfferShown] = function(player, key)
+	if type(key) ~= "string" or #key > 48 then
+		return false, "NoOffer"
+	end
+	return call("StoreService", "offerShown", player, key)
 end
 local SETTINGS = { music = "boolean", sfx = "boolean", vfx = "boolean" }
 handlers[A.SetSetting] = function(player, key, value)

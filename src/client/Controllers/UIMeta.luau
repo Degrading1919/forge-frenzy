@@ -111,74 +111,7 @@ function M.refreshEvolution()
 	Theme.setEnabled(evo.button, status.eligible == true)
 end
 
--- Shop ---------------------------------------------------------------------------------------
-
-local ICONS = { PremiumAutoForge = "⚙️", MultiForge = "⚒️", MultiHatch = "🥚", GoldenForgeDragon = "🐉", TitanExcavator = "⛏️", DragonFurnace = "🔥", CollectionMagnet = "🧲", VIPWorkshop = "👑", ProtectedEvolution = "🛡️", StarterPack = "🎁" }
-
-local function buildShop()
-	local window, body = Panels.create("Shop", "Shop", {
-		width = 520,
-		height = 640,
-		color = Color3.fromRGB(255, 170, 30),
-		subtitle = "Boosts are optional: everything can be earned free",
-		onOpen = function()
-			shop.sig = nil
-			M.refreshShop()
-		end,
-	})
-	shop.window = window
-	shop.notice = Theme.text({ LayoutOrder = 0, Text = "", Size = UDim2.new(1, 0, 0, 54), TextSize = 21, TextColor3 = C.ink, BackgroundColor3 = C.yellow, BackgroundTransparency = 0, Corner = 12, Stroke = { Color = C.ink, Thickness = 3 }, TextStroke = false, Parent = body })
-	shop.list = Theme.make("Frame", { LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Parent = body })
-	Theme.list(shop.list, 10, nil, Enum.HorizontalAlignment.Center)
-end
-
-function M.refreshShop()
-	local p = State.profile
-	if not p or not shop.window then return end
-	local products = Data.products()
-	local live = p.productsLive == true
-	local allowed = p.paidRandomAllowed == true
-	local parts = { tostring(live), tostring(allowed), tostring(p.isStudio), #products }
-	for _, entry in products do
-		table.insert(parts, entry.key .. (if p.entitlements and p.entitlements[entry.key] then "1" else "0"))
-	end
-	local sig = table.concat(parts, ",")
-	if sig == shop.sig then return end
-	shop.sig = sig
-	shop.notice.Text = if live then "" elseif p.isStudio then "Studio test shop: TEST GRANT is free, no Robux." else "The shop is closed for now."
-	for _, c in shop.list:GetChildren() do
-		if c:IsA("Frame") then c:Destroy() end
-	end
-	for i, entry in products do
-		local def = entry.def
-		local owned = p.entitlements and p.entitlements[entry.key] == true
-		local blocked = def.paidRandom == true and not allowed
-		local card = Theme.card({ LayoutOrder = i, Size = UDim2.new(1, -6, 0, 132), BackgroundColor3 = if owned then Theme.shade(C.green, -0.45) else C.panelDark, Parent = shop.list })
-		Theme.text({ Text = ICONS[entry.key] or "⭐", Size = UDim2.fromOffset(70, 70), Position = UDim2.fromOffset(8, 10), TextSize = 50, TextStroke = false, Parent = card })
-		Theme.text({ Text = def.name or entry.key, Position = UDim2.fromOffset(86, 6), Size = UDim2.new(1, -96, 0, 32), TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, Parent = card })
-		Theme.text({ Text = def.description or "", Position = UDim2.fromOffset(86, 38), Size = UDim2.new(1, -96, 0, 44), TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextSize = 17, TextColor3 = C.dim, Parent = card })
-		local action
-		if blocked then
-			action = Theme.text({ Text = "Not available for your account", Position = UDim2.new(0, 86, 1, -42), Size = UDim2.new(1, -96, 0, 34), TextSize = 18, TextColor3 = C.red, Parent = card })
-		elseif owned and def.kind == "pass" then
-			action = Theme.chip("OWNED ✔", C.green, { Position = UDim2.new(1, -10, 1, -10), AnchorPoint = Vector2.new(1, 1), Size = UDim2.fromOffset(140, 40), TextSize = 22, Parent = card })
-		elseif live then
-			action = Theme.button({ Text = "R$ " .. tostring(def.illustrativeRobux or "?"), Color = C.green, Size = UDim2.fromOffset(160, 48), AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -10, 1, -8), TextSize = 24, OnClick = function()
-				Kit.call("Purchase", entry.key)
-			end, Parent = card })
-		elseif p.isStudio then
-			action = Theme.button({ Text = "TEST GRANT", Color = C.blue, Size = UDim2.fromOffset(170, 48), AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -10, 1, -8), TextSize = 22, OnClick = function()
-				local ok = Kit.call("DevGrant", entry.key)
-				if ok then
-					Toast.show("Granted " .. (def.name or entry.key) .. " (test only)", "good")
-				end
-			end, Parent = card })
-		else
-			action = Theme.chip("SOON", C.grey, { Position = UDim2.new(1, -10, 1, -10), AnchorPoint = Vector2.new(1, 1), Size = UDim2.fromOffset(120, 40), TextSize = 22, Parent = card })
-		end
-		local _ = action
-	end
-end
+-- The Shop panel lives in UIStore (fun pass, stage 5).
 
 -- Settings -----------------------------------------------------------------------------------
 
@@ -220,7 +153,6 @@ end
 
 function M.init()
 	buildEvolution()
-	buildShop()
 	buildSettings()
 	Net.on("Evolved", function(info)
 		local rank = type(info) == "table" and info.rank or 1
@@ -233,7 +165,6 @@ end
 function M.start()
 	State.observe(function()
 		if Panels.isOpen("Evolution") then M.refreshEvolution() end
-		if Panels.isOpen("Shop") then M.refreshShop() end
 		if Panels.isOpen("Settings") then M.refreshSettings() end
 	end)
 end

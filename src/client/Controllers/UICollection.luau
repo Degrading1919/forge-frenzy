@@ -119,6 +119,10 @@ local function build()
 	ui.spinButton = Theme.button({ LayoutOrder = 22, Text = "SPIN!", Color = C.green, Size = UDim2.new(1, -6, 0, 60), TextSize = 32, OnClick = function()
 		M.spin()
 	end, Parent = body })
+	-- Moment offer: one more spin now (random prize, so it opens the odds card first).
+	ui.spinAgain = Theme.button({ Name = "zSpinAgain", LayoutOrder = 22, Text = "🎰 SPIN AGAIN NOW · SEE ODDS", Color = Color3.fromRGB(255, 170, 30), Size = UDim2.new(1, -6, 0, 44), TextSize = 22, Visible = false, OnClick = function()
+		Panels.open("StoreItem", "Spin1")
+	end, Parent = body })
 	local odds = {}
 	for _, row in Collection.Spin do
 		table.insert(odds, string.format("%s %s", row.text, pct(row.chance)))
@@ -129,11 +133,20 @@ local function build()
 	ui.crateHeader = header(body, 30, "📦 CRATE SHELF", C.orange)
 	ui.crateLocked = locked(body, 31, "Opens after REBIRTH 2")
 	ui.slots = {}
-	for i = 1, Collection.ShelfSlots do
+	for i = 1, Collection.ShelfSlots + 1 do -- the 4th slot is the Extra Crate Slot pass
 		local card = Theme.card({ LayoutOrder = 31 + i, Size = UDim2.new(1, -6, 0, 64), BackgroundColor3 = Theme.shade(C.orange, -0.5), Parent = body })
 		local name = Theme.text({ Text = "Empty slot", Size = UDim2.new(0.55, -10, 1, 0), Position = UDim2.fromOffset(10, 0), TextXAlignment = Enum.TextXAlignment.Left, TextSize = 24, TextWrapped = true, Parent = card })
 		local btn = Theme.button({ Text = "OPEN", Color = C.green, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.new(0.42, 0, 1, -12), TextSize = 26, OnClick = function()
-			M.openCrate(i)
+			local slot = ui.slots[i]
+			if slot.skipKey then
+				-- Moment offer: finish this crate now.
+				local okS, Store = pcall(require, script.Parent.UIStore)
+				if okS then
+					Store.buy(slot.skipKey, i)
+				end
+			else
+				M.openCrate(i)
+			end
 		end, Parent = card })
 		ui.slots[i] = { card = card, name = name, button = btn }
 	end
@@ -250,8 +263,18 @@ function M.refresh()
 	ui.spinOdds.Visible = spinOpen
 	if spinOpen then
 		local left = (coll.spinAt or 0) - t
-		Theme.setText(ui.spinButton, if left <= 0 then "FREE SPIN!" else "Free spin in " .. clock(left))
-		Theme.setEnabled(ui.spinButton, left <= 0)
+		local bonus = coll.bonusSpins or (p.daily and p.daily.bonusSpins) or 0
+		if left > 0 and bonus > 0 then
+			Theme.setText(ui.spinButton, string.format("SPIN! (%d saved)", bonus))
+			Theme.setEnabled(ui.spinButton, true)
+		else
+			Theme.setText(ui.spinButton, if left <= 0 then "FREE SPIN!" else "Free spin in " .. clock(left))
+			Theme.setEnabled(ui.spinButton, left <= 0)
+		end
+		local okS, Store = pcall(require, script.Parent.UIStore)
+		ui.spinAgain.Visible = left > 0 and bonus <= 0 and okS and Store.open() and Store.canRandom()
+	else
+		ui.spinAgain.Visible = false
 	end
 
 	-- Crates
@@ -260,16 +283,29 @@ function M.refresh()
 	ui.crateOdds.Visible = cratesOpen
 	ui.royalPity.Visible = cratesOpen
 	ui.royalPity.Text = string.format("Royal Crate: a Mythic for sure in %d more", Collection.RoyalMythicPity - (coll.royalPity or 0))
+	local extraSlot = p.store and p.store.owned and p.store.owned.ExtraCrateSlot
+	local okStore, Store = pcall(require, script.Parent.UIStore)
+	local shopOpen = okStore and Store.open()
 	for i, slot in ui.slots do
-		slot.card.Visible = cratesOpen
 		local crate = coll.crates and coll.crates[i]
+		slot.card.Visible = cratesOpen and (i <= Collection.ShelfSlots or extraSlot or crate ~= nil)
+		slot.skipKey = nil
 		if crate then
 			local def = Collection.Crates[crate.k]
 			local left = crate.at - t
 			slot.name.Text = def.name .. (if left > 0 then "\n" .. clock(left) else "\nREADY!")
 			slot.button.Visible = true
-			Theme.setEnabled(slot.button, left <= 0)
-			Theme.setText(slot.button, if left <= 0 then "OPEN" else "⏳")
+			if left > 0 and shopOpen then
+				-- Moment offer: the cheapest skip that finishes this crate.
+				local key = if left <= 3600 then "CrateSkip1" elseif left <= 4 * 3600 then "CrateSkip4" else "CrateSkip12"
+				local Products = require(ReplicatedStorage.Shared.Config.Products)
+				slot.skipKey = key
+				Theme.setEnabled(slot.button, true)
+				Theme.setText(slot.button, "⏩ R$ " .. tostring(Products.ByKey[key].illustrativeRobux))
+			else
+				Theme.setEnabled(slot.button, left <= 0)
+				Theme.setText(slot.button, if left <= 0 then "OPEN" else "⏳")
+			end
 		else
 			slot.name.Text = "Empty slot"
 			slot.button.Visible = false
