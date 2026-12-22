@@ -91,4 +91,69 @@ function Fun.unlocked(key: string, p: { [string]: any }?): boolean
 	return true
 end
 
+--------------------------------------------------------------------------------
+-- Mutations (stage 2): a rare glow on any forged weapon that multiplies its value.
+-- Names avoid the existing traits (Infernal, Frozen, Stormforged, Radiant).
+-- `chance` is out of 1 for a normal forge; a Meteor Forge mutates `meteorMutateChance` of the
+-- time, split in the same proportions as the mutated rows. Shown exactly in the odds panel.
+--------------------------------------------------------------------------------
+Fun.Mutations = {
+	{ id = "Gilded", mult = 1.5, chance = 0.04, color = { 255, 215, 60 } },
+	{ id = "Molten", mult = 2, chance = 0.02, color = { 255, 110, 30 } },
+	{ id = "Glacial", mult = 3, chance = 0.0104, color = { 120, 220, 255 } },
+	{ id = "Thunder", mult = 5, chance = 0.0064, color = { 190, 120, 255 } },
+	{ id = "Starlit", mult = 10, chance = 0.0028, color = { 255, 255, 200 } },
+	{ id = "Void", mult = 25, chance = 0.0004, color = { 60, 0, 90 } },
+}
+Fun.meteorMutateChance = 0.6
+Fun.meteorMinRarity = 3 -- a Meteor Forge is at least Rare
+
+-- Total chance a normal forge mutates (0.08).
+function Fun.mutateChance(): number
+	local total = 0
+	for _, m in Fun.Mutations do
+		total += m.chance
+	end
+	return total
+end
+
+-- Exact odds table { {id, mult, chance} } including "None"; sums to 1.
+function Fun.mutationOdds(meteor: boolean?): { { id: string, mult: number, chance: number } }
+	local base = Fun.mutateChance()
+	local scale = if meteor then Fun.meteorMutateChance / base else 1
+	local out = {}
+	local used = 0
+	for _, m in Fun.Mutations do
+		local c = m.chance * scale
+		used += c
+		table.insert(out, { id = m.id, mult = m.mult, chance = c })
+	end
+	table.insert(out, 1, { id = "None", mult = 1, chance = 1 - used })
+	return out
+end
+
+-- Rolls a mutation index (0 = none) from a number in [0, 1).
+function Fun.rollMutation(u: number, meteor: boolean?): number
+	local odds = Fun.mutationOdds(meteor)
+	local acc = 0
+	for i = 2, #odds do
+		acc += odds[i].chance
+		if u < acc then
+			return i - 1
+		end
+	end
+	return 0
+end
+
+--------------------------------------------------------------------------------
+-- Server events (stage 2): one every ~10 minutes, alternating.
+--------------------------------------------------------------------------------
+Fun.Events = {
+	firstAfterSec = 240, -- the first meteor lands at about 4:00 into a server
+	everySec = 600,
+	meteor = { chunksBase = 3, chunksPerPlayer = 1, lifeSec = 120, pickupHold = 1, grabHold = 1.5, deliverRange = 14 },
+	goldRush = { mult = 2, durationSec = 90 },
+	order = { "meteor", "goldRush", "meteor", "meteor" },
+}
+
 return Fun

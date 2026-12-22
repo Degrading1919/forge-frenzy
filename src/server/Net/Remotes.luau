@@ -209,6 +209,8 @@ function Remotes.snapshot(player: Player): any?
 		bank = p.bank or 0,
 		incomePerSec = (svc("FunService") and safe(svc("FunService").incomePerSec, player)) or (Workshop and safe(Workshop.incomePerSec, player)) or 0,
 		playSec = p.playSec or 0,
+		meteorCharges = p.meteorCharges or 0,
+		meteorsDelivered = p.meteorsDelivered or 0,
 		journal = toArray(p.journal, MATERIAL_COUNT),
 		pets = pets,
 		equipped = p.equipped or {},

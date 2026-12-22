@@ -295,15 +295,22 @@ function Reveal.weapon(w: any, opts: any?)
 	if opts.extras and #opts.extras > 0 then
 		extraText = string.format("  +%d more", #opts.extras)
 	end
+	local mutation = Data.mutation(w)
+	local headline = HEADLINES[w.r] or "NICE!"
+	if mutation then
+		-- A mutation is the headline: it's rarer than the rarity.
+		headline = string.upper(mutation.id) .. string.format(" x%g!", mutation.mult)
+		color = Color3.fromRGB(mutation.color[1], mutation.color[2], mutation.color[3])
+	end
 	Reveal.enqueue({
-		headline = HEADLINES[w.r] or "NICE!",
+		headline = headline,
 		color = color,
 		name = Data.weaponName(w),
 		detail = (if opts.sold then "Sold for " else "") .. Theme.money(w.v) .. extraText .. (function()
 			local mult = game:GetService("Players").LocalPlayer:GetAttribute("EarnMult") or 1
 			return if opts.onSell and mult > 1 then string.format("   🔥 x%g", mult) else ""
 		end)(),
-		burst = 10 + (w.r or 1) * 6,
+		burst = 10 + (w.r or 1) * 6 + (if mutation then 30 else 0),
 		render = function(stage)
 			Viewport.weapon(stage, w, true, { Size = UDim2.new(1, -20, 1, -20), Position = UDim2.fromOffset(10, 10) })
 		end,

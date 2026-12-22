@@ -161,7 +161,7 @@ function FunService.onForged(player: Player, info: any)
 		end
 	end
 	if type(info) == "table" and not info.auto then
-		FunService.addHeat(player, Fun.heatGain(tonumber(info.strikes) or 0))
+		FunService.addHeat(player, Fun.heatGain(tonumber(info.strikes) or 0) + (if info.meteor then Fun.Heat.meteorBonus else 0))
 	end
 end
 

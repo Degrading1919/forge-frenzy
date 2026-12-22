@@ -82,12 +82,23 @@ function Data.eraName(era: any, idx: number): string
 	return Data.EraNames[era or math.ceil(idx / 8)] or ("Era " .. tostring(era))
 end
 
+-- Mutation row for a weapon (Gilded, Molten, ...) or nil.
+function Data.mutation(w: any): any?
+	local Fun = Data.config("Fun")
+	if not (w and w.mu and Fun) then return nil end
+	for _, row in Fun.Mutations do
+		if row.id == w.mu then return row end
+	end
+	return nil
+end
+
 function Data.weaponName(w: any): string
 	if not w then return "Unknown" end
 	local parts = {}
 	if w.q and w.q ~= 2 then -- "Standard" is noise in a name
 		table.insert(parts, Data.CraftNames[w.q] or "")
 	end
+	if w.mu and w.mu ~= "" then table.insert(parts, w.mu) end -- mutation glow (fun pass)
 	if w.t and w.t ~= "" then table.insert(parts, w.t) end
 	table.insert(parts, Data.mat(w.m).name)
 	table.insert(parts, Data.ClassNames[w.c] or "Weapon")

@@ -68,4 +68,35 @@ tests["old saves that unlocked Auto Forge keep it through the Apprentice"] = fun
 	assert(q.pads.apprentice ~= true)
 end
 
+tests["mutation odds are exact and sum to 100% for normal and Meteor forges"] = function()
+	for _, meteor in { false, true } do
+		local total = 0
+		for _, row in Fun.mutationOdds(meteor) do
+			assert(row.chance >= 0)
+			total += row.chance
+		end
+		assert(math.abs(total - 1) < 1e-9, "sum " .. total)
+	end
+	assert(math.abs(Fun.mutationOdds(false)[1].chance - 0.92) < 1e-9, "92% no mutation")
+	assert(math.abs(Fun.mutationOdds(true)[1].chance - 0.4) < 1e-9, "Meteor mutates 60%")
+	assert(Fun.rollMutation(0.999999, false) == 0 and Fun.rollMutation(0, false) == 1)
+end
+
+tests["a Meteor Forge is at least Rare and mutations multiply the value"] = function()
+	local rng = Random.new(5)
+	local mutated = 0
+	for _ = 1, 200 do
+		local p = Economy.newProfile()
+		p.ingots[1] = 50
+		local ok, res = Economy.completeForge(p, 1, 1, 1, rng, 0, { meteor = true, keepFrom = 1 })
+		assert(ok and res.weapon.r >= Fun.meteorMinRarity)
+		if res.weapon.mu then
+			mutated += 1
+		end
+	end
+	assert(mutated > 90 and mutated < 150, "about 60% mutate: " .. mutated)
+	local w = Economy.applyMutation({ v = 100 }, 0, false)
+	assert(w.mu == "Gilded" and w.v == 150)
+end
+
 return tests

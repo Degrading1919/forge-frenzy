@@ -399,6 +399,15 @@ tests["forged values stay in the per-ingot band times class and cash multipliers
 			assert(ok)
 			local v = result.weapon.v
 			local classMult = Balance.weaponClasses[c].valueMult
+			if result.weapon.mu then
+				-- a mutation multiplies the band (fun pass)
+				local Fun = require(game:GetService("ReplicatedStorage").Shared.Config.Fun) :: any
+				for _, row in Fun.Mutations do
+					if row.id == result.weapon.mu then
+						mult *= row.mult
+					end
+				end
+			end
 			assert(v >= math.floor(Materials[m].priceMin * classMult * mult + 0.5), `material {m} class {c} below band`)
 			assert(v <= math.floor(Materials[m].priceMax * classMult * mult + 0.5), `material {m} class {c} above band`)
 		end

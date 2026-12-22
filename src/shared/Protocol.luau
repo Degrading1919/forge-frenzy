@@ -62,6 +62,7 @@ Protocol.Push = {
 	Merged = "Merged", -- { pets }
 	Steal = "Steal", -- { thief, victim (userIds), slot, outcome, deadline? } broadcast
 	Unlocked = "Unlocked", -- { material }
+	Event = "Event", -- { kind: "meteor"|"goldRush"|"end", text, endsAt?, position? } server event banner
 }
 
 return Protocol

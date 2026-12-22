@@ -27,6 +27,7 @@
 
 local Config = script.Parent.Config
 local Balance = require(Config.Balance)
+local Fun = require(Config.Fun)
 local Materials = require(Config.Materials)
 local BuildPads = require(Config.BuildPads)
 local ForgeMath = require(script.Parent.ForgeMath)
@@ -116,6 +117,8 @@ function Economy.newProfile(): Profile
 		nextWeaponId = 1,
 		lastSeen = 0,
 		playSec = 0,
+		meteorCharges = 0, -- delivered meteor chunks waiting for a hand forge
+		meteorsDelivered = 0, -- lifetime, for the Starforged Blade's Meteor Core
 	}
 end
 
@@ -270,6 +273,8 @@ function Economy.reconcile(p: Profile): Profile
 		p.pads.apprentice = true
 	end
 	p.playSec = finiteNonNegative(p.playSec, 0)
+	p.meteorCharges = math.min(nonNegativeInt(p.meteorCharges, 0), 5)
+	p.meteorsDelivered = nonNegativeInt(p.meteorsDelivered, 0)
 	p.schemaVersion = Economy.SCHEMA_VERSION
 	return p
 end
@@ -593,7 +598,19 @@ export type ForgeOptions = {
 	mult: number?, -- permanent cash multiplier (evolution)
 	keepFrom: number?, -- results below this rarity are sold at once (auto modes); nil keeps all
 	allowFullBackpack: boolean?, -- sell instead of failing when the backpack is full
+	meteor: boolean?, -- Meteor Forge: at least Rare and 60% mutation chance
 }
+
+-- Mutation glow (fun pass). Applies to a freshly rolled weapon; never touched again.
+function Economy.applyMutation(weapon: any, u: number, meteor: boolean?)
+	local index = Fun.rollMutation(u, meteor)
+	if index > 0 then
+		local m = Fun.Mutations[index]
+		weapon.mu = m.id
+		weapon.v = math.floor(weapon.v * m.mult)
+	end
+	return weapon
+end
 
 local function nextWeaponId(p: Profile): string
 	local serial = math.max(1, nonNegativeInt(p.nextWeaponId, 1))
@@ -621,6 +638,16 @@ function Economy.completeForge(p: Profile, materialIndex: number, classIndex: nu
 	end
 	local id = nextWeaponId(p)
 	local weapon = ForgeMath.rollWeapon(rng, materialIndex, classIndex, luck, { id = id, ts = now, mult = opts.mult })
+	if opts.meteor then
+		-- Meteor Forge: reroll (same id) until at least Rare; bounded so it always ends.
+		for _ = 1, 80 do
+			if weapon.r >= Fun.meteorMinRarity then
+				break
+			end
+			weapon = ForgeMath.rollWeapon(rng, materialIndex, classIndex, luck, { id = id, ts = now, mult = opts.mult })
+		end
+	end
+	Economy.applyMutation(weapon, rng:NextNumber(), opts.meteor)
 	local refund = rng:NextNumber() < Balance.upgradeEffect("Gloves", p.gear.Gloves)
 	if not refund then
 		p.ingots[materialIndex] -= Balance.recipeIngots(classIndex)

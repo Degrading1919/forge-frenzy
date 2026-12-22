@@ -395,7 +395,10 @@ complete = function(player: Player, station: number, sessionId: string)
 		else ForgeMath.autoLuck(session.mode) :: number
 	local recipe = data.stations[station]
 	local rolls = if session.rolls > 1 and paidAllowed and owns(player, "MultiForge") then 2 else 1
+	-- A delivered meteor chunk powers the next hand forge (Meteor Forge).
+	local meteor = session.mode == "manual" and (tonumber(data.meteorCharges) or 0) > 0
 	local ok, batch = Economy.completeForgeBatch(data, session.materialIndex, session.classIndex, luck, ForgeService.rng, os.time(), rolls, {
+		meteor = meteor,
 		mult = cashMultiplier(player),
 		keepFrom = if session.mode ~= "manual" and recipe then recipe.keep else nil,
 		allowFullBackpack = session.mode ~= "manual",
@@ -413,6 +416,9 @@ complete = function(player: Player, station: number, sessionId: string)
 		cancel(batch)
 		return
 	end
+	if meteor then
+		data.meteorCharges = math.max(0, (tonumber(data.meteorCharges) or 1) - 1)
+	end
 	session.readyAt = ForgeService.clock() + session.timing.revealSec
 	DataService.markDirty(player)
 	firePhase(player, session, "quench", nil, session.timing.revealSec)
@@ -423,6 +429,7 @@ complete = function(player: Player, station: number, sessionId: string)
 		auto = session.mode ~= "manual",
 		mode = session.mode,
 		strikes = if session.strikes then session.strikes.valid else 0,
+		meteor = meteor,
 	})
 	ForgeService.delay(session.timing.revealSec, function()
 		if list[station] == session and not session.auto then
