@@ -74,7 +74,9 @@ tests["canPrompt refuses when not live, unconfigured, restricted or owned"] = fu
 	assert(not Logic.canPrompt(pass, true, false, true))
 	assert(Logic.canPrompt(pass, true, false, false))
 	-- Non-random items are unaffected by the paid-random restriction.
-	assert(Logic.canPrompt(withId("TitanExcavator", 222), true, true, false))
+	assert(Logic.canPrompt(withId("DoubleCash", 222), true, true, false))
+	-- Retired passes are never offered again.
+	assert(not Logic.canPrompt(withId("TitanExcavator", 223), true, false, false))
 	assert(not Logic.canPrompt(nil, true, false, false))
 end
 
@@ -102,7 +104,7 @@ end
 
 tests["receipts apply exactly once"] = function()
 	local Logic = fresh().Logic
-	local starter = withId("StarterPack", 9001)
+	local starter = withId("StarterPackOld", 9001)
 	Products.ProductById[9001] = starter
 	local p = { coins = 10 }
 	local first = Logic.applyReceipt(p, "purchase-1", 9001, 100)
@@ -115,7 +117,7 @@ end
 
 tests["purchased coins do not touch lifetime coins"] = function()
 	local Logic = fresh().Logic
-	Products.ProductById[9002] = withId("StarterPack", 9002)
+	Products.ProductById[9002] = withId("StarterPackOld", 9002)
 	local p = { coins = 0, lifetimeCoins = 5 }
 	Logic.applyReceipt(p, "x", 9002, 1)
 	Products.ProductById[9002] = nil
@@ -169,7 +171,7 @@ end
 
 tests["processReceipt waits for a successful save before acknowledging"] = function()
 	local Service = fresh()
-	Products.ProductById[9005] = withId("StarterPack", 9005)
+	Products.ProductById[9005] = withId("StarterPackOld", 9005)
 	local data = { coins = 0 }
 	local saveWorks = false
 	Service._inject({
@@ -186,7 +188,7 @@ tests["processReceipt waits for a successful save before acknowledging"] = funct
 	saveWorks = true
 	assert(Service.processReceipt(info, { UserId = 1 }) == "PurchaseGranted")
 	Products.ProductById[9005] = nil
-	assert(data.coins == Products.ByKey.StarterPack.grants.coins, "retry must not double-grant, coins = " .. data.coins)
+	assert(data.coins == Products.ByKey.StarterPackOld.grants.coins, "retry must not double-grant, coins = " .. data.coins)
 	assert(Service.processReceipt(info, nil) == "NotProcessedYet")
 end
 
@@ -266,10 +268,10 @@ tests["receipt requires matching player, valid id and durable save hook"] = func
 	Service._inject({ getProfile = function() return data end })
 	assert(Service.processReceipt({ PlayerId = 2, ProductId = 9006, PurchaseId = "x" }, player) == "NotProcessedYet")
 	assert(Service.processReceipt({ PlayerId = 1, ProductId = 9006 }, player) == "NotProcessedYet")
-	Products.ProductById[9006] = withId("StarterPack", 9006)
+	Products.ProductById[9006] = withId("StarterPackOld", 9006)
 	assert(Service.processReceipt({ PlayerId = 1, ProductId = 9006, PurchaseId = "valid" }, player) == "NotProcessedYet")
 	Products.ProductById[9006] = nil
-	assert(data.coins == Products.ByKey.StarterPack.grants.coins)
+	assert(data.coins == Products.ByKey.StarterPackOld.grants.coins)
 end
 
 tests["owns reads verified entitlements from the profile"] = function()

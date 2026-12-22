@@ -143,6 +143,9 @@ local function build()
 		TextSize = 36,
 		LayoutOrder = 1,
 		OnClick = function()
+			if current and current.onPrimary then
+				task.spawn(current.onPrimary)
+			end
 			Reveal.dismiss()
 		end,
 		Parent = buttons,
@@ -162,7 +165,19 @@ local function build()
 		end,
 		Parent = buttons,
 	})
-	ui = { root = root, holder = holder, pop = pop, rays = rays, headline = headline, stage = stage, grid = grid, name = name, detail = detail, awesome = awesome, second = second }
+	local third = Theme.button({
+		Name = "Third",
+		Text = "KEEP",
+		Color = C.blue,
+		Size = UDim2.fromOffset(120, 80),
+		TextSize = 26,
+		LayoutOrder = 3,
+		OnClick = function()
+			Reveal.dismiss()
+		end,
+		Parent = buttons,
+	})
+	ui = { third = third, root = root, holder = holder, pop = pop, rays = rays, headline = headline, stage = stage, grid = grid, name = name, detail = detail, awesome = awesome, second = second }
 end
 
 local function burst(color: Color3, n: number)
@@ -190,6 +205,8 @@ local function clearStage()
 		if c:IsA("ViewportFrame") then
 			Viewport.clear(c)
 			c:Destroy()
+		elseif c:IsA("TextLabel") then
+			c:Destroy() -- message icons (emoji) from an earlier reveal
 		end
 	end
 	for _, c in ui.grid:GetChildren() do
@@ -219,6 +236,10 @@ local function present(item: any)
 	if item.render then
 		pcall(item.render, ui.stage, ui.grid)
 	end
+	Theme.setText(ui.awesome, item.primaryText or "AWESOME!")
+	ui.awesome.Size = UDim2.fromOffset(if item.thirdText then 190 else 250, 80)
+	ui.second.Size = UDim2.fromOffset(if item.thirdText then 130 else 170, 80)
+	ui.third.Visible = item.thirdText ~= nil
 	ui.second.Visible = item.secondText ~= nil
 	if item.secondText then
 		Theme.setText(ui.second, item.secondText)
@@ -276,17 +297,31 @@ function Reveal.weapon(w: any, opts: any?)
 	if opts.extras and #opts.extras > 0 then
 		extraText = string.format("  +%d more", #opts.extras)
 	end
+	local mutation = Data.mutation(w)
+	local headline = HEADLINES[w.r] or "NICE!"
+	if mutation then
+		-- A mutation is the headline: it's rarer than the rarity.
+		headline = string.upper(mutation.id) .. string.format(" x%g!", mutation.mult)
+		color = Color3.fromRGB(mutation.color[1], mutation.color[2], mutation.color[3])
+	end
 	Reveal.enqueue({
-		headline = HEADLINES[w.r] or "NICE!",
+		headline = headline,
 		color = color,
 		name = Data.weaponName(w),
-		detail = (if opts.sold then "Sold for " else "") .. Theme.money(w.v) .. extraText,
-		burst = 10 + (w.r or 1) * 6,
+		detail = (if opts.sold then "Sold for " else "") .. Theme.money(w.v) .. extraText .. (function()
+			local mult = game:GetService("Players").LocalPlayer:GetAttribute("EarnMult") or 1
+			return if opts.onSell and mult > 1 then string.format("   🔥 x%g", mult) else ""
+		end)(),
+		burst = 10 + (w.r or 1) * 6 + (if mutation then 30 else 0),
 		render = function(stage)
 			Viewport.weapon(stage, w, true, { Size = UDim2.new(1, -20, 1, -20), Position = UDim2.fromOffset(10, 10) })
 		end,
 		secondText = if opts.onDisplay then "DISPLAY" else nil,
 		onSecond = opts.onDisplay,
+		-- Fun pass: sell on the spot for money in seconds.
+		primaryText = if opts.onSell then "SELL " .. Theme.money(math.floor((opts.sellValue or w.v) * (game:GetService("Players").LocalPlayer:GetAttribute("EarnMult") or 1))) else nil,
+		onPrimary = opts.onSell,
+		thirdText = if opts.onSell then "KEEP" else nil,
 	})
 end
 

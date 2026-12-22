@@ -107,7 +107,8 @@ function Logic.lock(lock: LockState, now: number): (boolean, any)
 end
 
 function Logic.shielded(profile: any): boolean
-	return (profile.weaponsForged or 0) < Logic.SHIELD_FORGES
+	-- New players, and anyone running a bought Thief Shield.
+	return (profile.weaponsForged or 0) < Logic.SHIELD_FORGES or (tonumber(profile.shieldUntil) or 0) > os.time()
 end
 
 -- Seconds of holding needed to steal `weapon` (shared with the client prompt).

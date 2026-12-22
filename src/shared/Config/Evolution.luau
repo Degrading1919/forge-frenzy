@@ -17,9 +17,9 @@ local Evolution = {}
 Evolution.Name = "Evolution"
 
 -- Requirements (v2, docs/22): forge a batch of weapons and reach a fresh material tier.
-Evolution.BaseForges = 120
+Evolution.BaseForges = 40
 Evolution.ForgesPerRank = 60
-Evolution.BaseTier = 6
+Evolution.BaseTier = 4
 Evolution.TierPerRank = 2
 
 function Evolution.forgeRequirement(rank: number): number
@@ -32,7 +32,7 @@ end
 
 -- Permanent rewards per rank. Cash multiplies every weapon's value (and so display income);
 -- production feeds the capped ore/smelt families; prep shortens heat.
-Evolution.CashPerRank = 0.5
+Evolution.CashPerRank = 0.45 -- fun pass: was 0.5; mutations add ~12% income, this keeps the free climb near 470 h
 Evolution.ProductionPerRank = 0.1
 Evolution.PrepPerRank = 0.03
 

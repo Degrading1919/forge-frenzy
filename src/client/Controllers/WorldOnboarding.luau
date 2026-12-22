@@ -5,7 +5,7 @@
 	A short banner under the cash pill says what to do next ("Walk to your FORGE"), a glowing
 	trail runs from your character to the target and a big bouncing arrow sits over it. Each step
 	completes from real game state, so the loop is learned by doing:
-	  forge -> forge 3 -> sell at the booth -> buy Tin -> Auto Forge -> build a pad -> display
+	  forge -> SELL on the reveal -> free Apprentice pad -> get HOT -> buy Tin -> display
 	The banner hides while a panel or reveal is open so it never covers buttons.
 ]]
 local Players = game:GetService("Players")
@@ -31,21 +31,34 @@ local function plotFind(...)
 	return plot and Common.find(plot, ...)
 end
 
+local function hasDisplay(p)
+	for _, id in p.showcase or {} do
+		if id ~= "" then return true end
+	end
+	return false
+end
+
+-- Fun pass order: forge -> SELL from the reveal -> free Apprentice -> get HOT -> Tin -> display.
 local STEPS = {
 	{
-		text = "🔨 Walk to your FORGE and press BEGIN!",
+		text = "🔨 Walk to your FORGE!",
 		target = function() return plotFind("Machines", "Forge1", "Base") end,
 		done = function(p) return (p.weaponsForged or 0) >= 1 end,
 	},
 	{
-		text = "🔨 Forge 2 more weapons! Tap FAST for better luck",
+		text = "💰 Press SELL for instant cash!",
 		target = function() return plotFind("Machines", "Forge1", "Base") end,
-		done = function(p) return (p.weaponsForged or 0) >= 3 end,
+		done = function(p) return (p.lifetimeCoins or 0) > 0 end,
 	},
 	{
-		text = "💰 Run to the SELL booth in town!",
-		target = function() local h = hub(); return h and Common.find(h, "SellBooth", "Base") end,
-		done = function(p) return (p.lifetimeCoins or 0) > 0 end,
+		text = "🧑‍🏭 FREE helper on the pad!",
+		target = function() return plotFind("BuildPads", "Pad_apprentice") end,
+		done = function(p) return p.pads ~= nil and p.pads.apprentice == true end,
+	},
+	{
+		text = "🔥 Tap FAST! A HOT forge pays x2",
+		target = function() return plotFind("Machines", "Forge1", "Base") end,
+		done = function(p) return (Players.LocalPlayer:GetAttribute("HeatStep") or 1) >= 2 end,
 	},
 	{
 		text = "⛏️ Buy TIN at your Ore Drill!",
@@ -53,32 +66,9 @@ local STEPS = {
 		done = function(p) return (p.unlockedTier or 1) >= 2 end,
 	},
 	{
-		text = "⚙️ Turn on AUTO FORGE at your forge!",
-		target = function() return plotFind("Machines", "Forge1", "Base") end,
-		done = function(p)
-			for _, st in p.forgeStatus or {} do
-				if st.auto then return true end
-			end
-			return false
-		end,
-	},
-	{
-		text = "🏗️ Step on a glowing pad to BUILD!",
-		target = function()
-			local pads = plotFind("BuildPads")
-			return pads and pads:GetChildren()[1]
-		end,
-		done = function(p) return next(p.pads or {}) ~= nil end,
-	},
-	{
 		text = "🏆 Put a weapon on a podium. It makes cash!",
 		target = function() return plotFind("Showcase", "Pedestal1", "Top") end,
-		done = function(p)
-			for _, id in p.showcase or {} do
-				if id ~= "" then return true end
-			end
-			return false
-		end,
+		done = hasDisplay,
 	},
 }
 

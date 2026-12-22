@@ -27,6 +27,10 @@
 
 local Config = script.Parent.Config
 local Balance = require(Config.Balance)
+local Fun = require(Config.Fun)
+local CollectionLogic = require(script.Parent.CollectionLogic)
+local ReturnLogic = require(script.Parent.ReturnLogic)
+local StoreLogic = require(script.Parent.StoreLogic)
 local Materials = require(Config.Materials)
 local BuildPads = require(Config.BuildPads)
 local ForgeMath = require(script.Parent.ForgeMath)
@@ -115,6 +119,9 @@ function Economy.newProfile(): Profile
 		journal = zeros(Economy.MATERIAL_COUNT),
 		nextWeaponId = 1,
 		lastSeen = 0,
+		playSec = 0,
+		meteorCharges = 0, -- delivered meteor chunks waiting for a hand forge
+		meteorsDelivered = 0, -- lifetime, for the Starforged Blade's Meteor Core
 	}
 end
 
@@ -263,6 +270,17 @@ function Economy.reconcile(p: Profile): Profile
 		end
 	end
 	p.showcase = showcase
+	-- Fun pass: Auto Forge now comes from the free Apprentice pad. Players who already had it
+	-- (3+ hand forges under the old rule) keep it.
+	if (p.weaponsForged or 0) >= 3 and type(p.pads) == "table" then
+		p.pads.apprentice = true
+	end
+	p.playSec = finiteNonNegative(p.playSec, 0)
+	p.meteorCharges = math.min(nonNegativeInt(p.meteorCharges, 0), 5)
+	p.meteorsDelivered = nonNegativeInt(p.meteorsDelivered, 0)
+	CollectionLogic.ensure(p)
+	ReturnLogic.ensure(p)
+	StoreLogic.ensure(p)
 	p.schemaVersion = Economy.SCHEMA_VERSION
 	return p
 end
@@ -271,9 +289,34 @@ local function addCoins(p: Profile, amount: number)
 	p.coins = math.min(Balance.maxCoins, p.coins + amount)
 end
 
-local function addEarnings(p: Profile, amount: number)
+--[[
+	Earnings multiplier (fun pass): Forge Heat, events and paid cash boosts multiply every cash
+	gain at the moment it is earned. The server sets it per profile; it is never saved (weak
+	table keyed by the profile). `onEarn` lets the server measure real passive income.
+]]
+local earnMult: { [any]: number } = setmetatable({}, { __mode = "k" }) :: any
+function Economy.setEarnMultiplier(p: Profile, mult: number?)
+	earnMult[p] = if type(mult) == "number" and mult == mult and mult > 0 then mult else nil
+end
+function Economy.earnMultiplier(p: Profile): number
+	return earnMult[p] or 1
+end
+Economy.onEarn = nil :: ((Profile, number, string) -> ())?
+
+-- `source`: "sale" (booth or instant), "auto" (auto-sell), "bank" (collector: already
+-- multiplied when it accrued, so it is added as is).
+local function addEarnings(p: Profile, amount: number, source: string?)
+	local kind = source or "sale"
+	if kind ~= "bank" then
+		amount *= earnMult[p] or 1
+	end
 	addCoins(p, amount)
 	p.lifetimeCoins = math.min(Balance.maxCoins, p.lifetimeCoins + amount)
+	local hook = Economy.onEarn
+	if hook then
+		pcall(hook, p, amount, kind)
+	end
+	return amount
 end
 Economy.addEarnings = addEarnings
 
@@ -561,7 +604,19 @@ export type ForgeOptions = {
 	mult: number?, -- permanent cash multiplier (evolution)
 	keepFrom: number?, -- results below this rarity are sold at once (auto modes); nil keeps all
 	allowFullBackpack: boolean?, -- sell instead of failing when the backpack is full
+	meteor: boolean?, -- Meteor Forge: at least Rare and 60% mutation chance
 }
+
+-- Mutation glow (fun pass). Applies to a freshly rolled weapon; never touched again.
+function Economy.applyMutation(weapon: any, u: number, meteor: boolean?)
+	local index = Fun.rollMutation(u, meteor)
+	if index > 0 then
+		local m = Fun.Mutations[index]
+		weapon.mu = m.id
+		weapon.v = math.floor(weapon.v * m.mult)
+	end
+	return weapon
+end
 
 local function nextWeaponId(p: Profile): string
 	local serial = math.max(1, nonNegativeInt(p.nextWeaponId, 1))
@@ -589,6 +644,21 @@ function Economy.completeForge(p: Profile, materialIndex: number, classIndex: nu
 	end
 	local id = nextWeaponId(p)
 	local weapon = ForgeMath.rollWeapon(rng, materialIndex, classIndex, luck, { id = id, ts = now, mult = opts.mult })
+	if opts.meteor then
+		-- Meteor Forge: reroll (same id) until at least Rare; bounded so it always ends.
+		for _ = 1, 80 do
+			if weapon.r >= Fun.meteorMinRarity then
+				break
+			end
+			weapon = ForgeMath.rollWeapon(rng, materialIndex, classIndex, luck, { id = id, ts = now, mult = opts.mult })
+		end
+	end
+	-- Pity: a Legendary after Collection.ForgeLegendaryPity forges without one.
+	weapon = CollectionLogic.applyForgePity(p, weapon, function()
+		return ForgeMath.rollWeapon(rng, materialIndex, classIndex, luck, { id = id, ts = now, mult = opts.mult })
+	end)
+	Economy.applyMutation(weapon, rng:NextNumber(), opts.meteor)
+	CollectionLogic.record(p, weapon)
 	local refund = rng:NextNumber() < Balance.upgradeEffect("Gloves", p.gear.Gloves)
 	if not refund then
 		p.ingots[materialIndex] -= Balance.recipeIngots(classIndex)
@@ -598,9 +668,9 @@ function Economy.completeForge(p: Profile, materialIndex: number, classIndex: nu
 	p.journal[materialIndex] = bit32.bor(p.journal[materialIndex], bit32.lshift(1, weapon.r - 1))
 	local sell = (opts.keepFrom ~= nil and weapon.r < opts.keepFrom) or not Economy.hasRoom(p)
 	if sell then
-		addEarnings(p, weapon.v)
+		local paid = addEarnings(p, weapon.v, if opts.keepFrom ~= nil then "auto" else "sale")
 		p.weaponsSold += 1
-		return true, { weapon = weapon, sold = true, coins = weapon.v, refund = refund }
+		return true, { weapon = weapon, sold = true, coins = paid, refund = refund }
 	end
 	p.weapons[id] = weapon
 	return true, { weapon = weapon, sold = false, coins = 0, refund = refund }
@@ -673,7 +743,7 @@ function Economy.sellWeapons(p: Profile, ids: any, protected: { [string]: boolea
 	if #sold == 0 then
 		return false, "NothingSold"
 	end
-	addEarnings(p, coins)
+	coins = addEarnings(p, coins, "sale")
 	return true, { sold = sold, coins = coins }
 end
 
@@ -770,7 +840,7 @@ function Economy.accrueDisplay(p: Profile, dt: number, mult: number?, efficiency
 	if dt ~= dt or dt <= 0 then
 		return 0
 	end
-	local perSec = Economy.displayIncomeTotal(p, mult, skip)
+	local perSec = Economy.displayIncomeTotal(p, mult, skip) * (earnMult[p] or 1)
 	if perSec <= 0 then
 		return 0
 	end
@@ -790,7 +860,7 @@ function Economy.collectBank(p: Profile): (boolean, any)
 		return false, "NothingToCollect"
 	end
 	p.bank = 0
-	addEarnings(p, amount)
+	addEarnings(p, amount, "bank")
 	return true, amount
 end
 

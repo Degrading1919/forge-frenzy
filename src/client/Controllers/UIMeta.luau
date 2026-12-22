@@ -29,7 +29,7 @@ local settings: any = {}
 -- Evolution ----------------------------------------------------------------------------------
 
 local function buildEvolution()
-	local window, body, footer = Panels.create("Evolution", "Evolve", {
+	local window, body, footer = Panels.create("Evolution", "Rebirth", {
 		width = 500,
 		height = 620,
 		footer = 96,
@@ -52,10 +52,10 @@ local function buildEvolution()
 	local reset = Theme.card({ Size = UDim2.new(0.5, -6, 1, 0), Position = UDim2.new(0.5, 6, 0, 0), BackgroundColor3 = Theme.shade(C.red, -0.45), Parent = cols })
 	Theme.text({ Text = "RESET", Size = UDim2.new(1, 0, 0, 34), TextSize = 30, TextColor3 = C.red, Parent = reset })
 	evo.resetList = Theme.text({ Text = "", Position = UDim2.fromOffset(8, 36), Size = UDim2.new(1, -16, 1, -40), TextSize = 21, TextYAlignment = Enum.TextYAlignment.Top, Parent = reset })
-	evo.protected = Theme.button({ LayoutOrder = 5, Text = "PROTECTED EVOLVE", Color = C.blue, Size = UDim2.new(1, -6, 0, 56), TextSize = 24, Visible = false, OnClick = function()
+	evo.protected = Theme.button({ LayoutOrder = 5, Text = "PROTECTED REBIRTH", Color = C.blue, Size = UDim2.new(1, -6, 0, 56), TextSize = 24, Visible = false, OnClick = function()
 		M.evolve(true)
 	end, Parent = body })
-	evo.button = Theme.button({ Text = "EVOLVE!", Color = C.purple, Size = UDim2.new(1, 0, 1, -6), TextSize = 44, OnClick = function()
+	evo.button = Theme.button({ Text = "REBIRTH!", Color = C.purple, Size = UDim2.new(1, 0, 1, -6), TextSize = 44, OnClick = function()
 		M.evolve(false)
 	end, Parent = footer })
 end
@@ -63,7 +63,7 @@ end
 function M.evolve(protected: boolean)
 	if not evo.confirming then
 		evo.confirming = true
-		Theme.setText(evo.button, "TAP AGAIN TO EVOLVE")
+		Theme.setText(evo.button, "TAP AGAIN TO REBIRTH")
 		task.delay(3, function()
 			evo.confirming = false
 			M.refreshEvolution()
@@ -103,82 +103,15 @@ function M.refreshEvolution()
 	end
 	evo.resetList.Text = "• " .. table.concat(resets, "\n• ")
 	evo.protected.Visible = (p.evolveCharges or 0) > 0
-	Theme.setText(evo.protected, string.format("PROTECTED EVOLVE (%d left)", p.evolveCharges or 0))
+	Theme.setText(evo.protected, string.format("PROTECTED REBIRTH (%d left)", p.evolveCharges or 0))
 	Theme.setEnabled(evo.protected, status.eligible == true)
 	if not evo.confirming then
-		Theme.setText(evo.button, if status.eligible then "EVOLVE!" else "NOT READY YET")
+		Theme.setText(evo.button, if status.eligible then "REBIRTH!" else "NOT READY YET")
 	end
 	Theme.setEnabled(evo.button, status.eligible == true)
 end
 
--- Shop ---------------------------------------------------------------------------------------
-
-local ICONS = { PremiumAutoForge = "⚙️", MultiForge = "⚒️", MultiHatch = "🥚", GoldenForgeDragon = "🐉", TitanExcavator = "⛏️", DragonFurnace = "🔥", CollectionMagnet = "🧲", VIPWorkshop = "👑", ProtectedEvolution = "🛡️", StarterPack = "🎁" }
-
-local function buildShop()
-	local window, body = Panels.create("Shop", "Shop", {
-		width = 520,
-		height = 640,
-		color = Color3.fromRGB(255, 170, 30),
-		subtitle = "Boosts are optional: everything can be earned free",
-		onOpen = function()
-			shop.sig = nil
-			M.refreshShop()
-		end,
-	})
-	shop.window = window
-	shop.notice = Theme.text({ LayoutOrder = 0, Text = "", Size = UDim2.new(1, 0, 0, 54), TextSize = 21, TextColor3 = C.ink, BackgroundColor3 = C.yellow, BackgroundTransparency = 0, Corner = 12, Stroke = { Color = C.ink, Thickness = 3 }, TextStroke = false, Parent = body })
-	shop.list = Theme.make("Frame", { LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Parent = body })
-	Theme.list(shop.list, 10, nil, Enum.HorizontalAlignment.Center)
-end
-
-function M.refreshShop()
-	local p = State.profile
-	if not p or not shop.window then return end
-	local products = Data.products()
-	local live = p.productsLive == true
-	local allowed = p.paidRandomAllowed == true
-	local parts = { tostring(live), tostring(allowed), tostring(p.isStudio), #products }
-	for _, entry in products do
-		table.insert(parts, entry.key .. (if p.entitlements and p.entitlements[entry.key] then "1" else "0"))
-	end
-	local sig = table.concat(parts, ",")
-	if sig == shop.sig then return end
-	shop.sig = sig
-	shop.notice.Text = if live then "" elseif p.isStudio then "Studio test shop: TEST GRANT is free, no Robux." else "The shop is closed for now."
-	for _, c in shop.list:GetChildren() do
-		if c:IsA("Frame") then c:Destroy() end
-	end
-	for i, entry in products do
-		local def = entry.def
-		local owned = p.entitlements and p.entitlements[entry.key] == true
-		local blocked = def.paidRandom == true and not allowed
-		local card = Theme.card({ LayoutOrder = i, Size = UDim2.new(1, -6, 0, 132), BackgroundColor3 = if owned then Theme.shade(C.green, -0.45) else C.panelDark, Parent = shop.list })
-		Theme.text({ Text = ICONS[entry.key] or "⭐", Size = UDim2.fromOffset(70, 70), Position = UDim2.fromOffset(8, 10), TextSize = 50, TextStroke = false, Parent = card })
-		Theme.text({ Text = def.name or entry.key, Position = UDim2.fromOffset(86, 6), Size = UDim2.new(1, -96, 0, 32), TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, Parent = card })
-		Theme.text({ Text = def.description or "", Position = UDim2.fromOffset(86, 38), Size = UDim2.new(1, -96, 0, 44), TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextSize = 17, TextColor3 = C.dim, Parent = card })
-		local action
-		if blocked then
-			action = Theme.text({ Text = "Not available for your account", Position = UDim2.new(0, 86, 1, -42), Size = UDim2.new(1, -96, 0, 34), TextSize = 18, TextColor3 = C.red, Parent = card })
-		elseif owned and def.kind == "pass" then
-			action = Theme.chip("OWNED ✔", C.green, { Position = UDim2.new(1, -10, 1, -10), AnchorPoint = Vector2.new(1, 1), Size = UDim2.fromOffset(140, 40), TextSize = 22, Parent = card })
-		elseif live then
-			action = Theme.button({ Text = "R$ " .. tostring(def.illustrativeRobux or "?"), Color = C.green, Size = UDim2.fromOffset(160, 48), AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -10, 1, -8), TextSize = 24, OnClick = function()
-				Kit.call("Purchase", entry.key)
-			end, Parent = card })
-		elseif p.isStudio then
-			action = Theme.button({ Text = "TEST GRANT", Color = C.blue, Size = UDim2.fromOffset(170, 48), AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -10, 1, -8), TextSize = 22, OnClick = function()
-				local ok = Kit.call("DevGrant", entry.key)
-				if ok then
-					Toast.show("Granted " .. (def.name or entry.key) .. " (test only)", "good")
-				end
-			end, Parent = card })
-		else
-			action = Theme.chip("SOON", C.grey, { Position = UDim2.new(1, -10, 1, -10), AnchorPoint = Vector2.new(1, 1), Size = UDim2.fromOffset(120, 40), TextSize = 22, Parent = card })
-		end
-		local _ = action
-	end
-end
+-- The Shop panel lives in UIStore (fun pass, stage 5).
 
 -- Settings -----------------------------------------------------------------------------------
 
@@ -220,20 +153,18 @@ end
 
 function M.init()
 	buildEvolution()
-	buildShop()
 	buildSettings()
 	Net.on("Evolved", function(info)
 		local rank = type(info) == "table" and info.rank or 1
 		local cfg = Data.config("Evolution")
 		local mult = cfg and cfg.cashMultiplier and cfg.cashMultiplier(rank) or 1
-		Reveal.message("EVOLVED!", "Evolution " .. tostring(rank), C.purple, "🌟", string.format("All weapons now x%.1f cash!", mult))
+		Reveal.message("REBIRTH!", "Rebirth " .. tostring(rank), C.purple, "🌟", string.format("All weapons now x%.1f cash!", mult))
 	end)
 end
 
 function M.start()
 	State.observe(function()
 		if Panels.isOpen("Evolution") then M.refreshEvolution() end
-		if Panels.isOpen("Shop") then M.refreshShop() end
 		if Panels.isOpen("Settings") then M.refreshSettings() end
 	end)
 end

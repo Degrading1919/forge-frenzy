@@ -109,6 +109,37 @@ local function safe(fn: any, ...: any): any
 end
 
 -- Builds the replicated snapshot from the authoritative profile (docs/22 "Client snapshot").
+-- Collection block of the snapshot (crates, spin, pity, book, dream). Times are os.time seconds;
+-- `now` lets the client count down without trusting its own clock.
+local function collectionSnapshot(p: any): any
+	local okC, CL = pcall(require, Shared:WaitForChild("CollectionLogic"))
+	if not okC then
+		return nil
+	end
+	CL.ensure(p)
+	local crates = {}
+	for i, c in p.crates do
+		crates[i] = { k = c.k, at = c.at }
+	end
+	return {
+		now = os.time(),
+		crates = crates,
+		starFragments = p.starFragments,
+		spinAt = p.spinAt,
+		luckUntil = p.luckUntil,
+		royalPity = p.royalPity,
+		forgePity = p.forgePity,
+		book = { cr = p.book.cr, rl = p.book.rl, mu = p.book.mu },
+		bookCount = CL.bookCount(p),
+		bookTotal = CL.bookTotal(),
+		bookClaimed = p.bookClaimed,
+		dream = CL.dreamProgress(p),
+		starforged = p.starforged,
+		toy = p.toy,
+		bonusSpins = p.bonusSpins,
+	}
+end
+
 function Remotes.snapshot(player: Player): any?
 	local Data = svc("DataService")
 	local p = Data and Data.get(player)
@@ -207,7 +238,13 @@ function Remotes.snapshot(player: Player): any?
 		showcaseSlots = safe(Economy.showcaseSlots, p) or 2,
 		carried = carriedList,
 		bank = p.bank or 0,
-		incomePerSec = Workshop and safe(Workshop.incomePerSec, player) or 0,
+		incomePerSec = (svc("FunService") and safe(svc("FunService").incomePerSec, player)) or (Workshop and safe(Workshop.incomePerSec, player)) or 0,
+		playSec = p.playSec or 0,
+		meteorCharges = p.meteorCharges or 0,
+		meteorsDelivered = p.meteorsDelivered or 0,
+		collection = collectionSnapshot(p),
+		daily = svc("ReturnService") and safe(svc("ReturnService").snapshot, player, p) or nil,
+		store = svc("StoreService") and safe(svc("StoreService").snapshot, player, p) or nil,
 		journal = toArray(p.journal, MATERIAL_COUNT),
 		pets = pets,
 		equipped = p.equipped or {},
@@ -256,7 +293,18 @@ local FRIENDLY = {
 	NotOwned = "You don't own that yet", NotEnoughCoins = "Not enough cash", MaxTier = "You have every material!",
 	MaxLevel = "Already maxed", MaterialLocked = "Buy that material at the Ore Drill first",
 	InvalidMaterial = "Pick a material", InvalidClass = "Pick a weapon",
-	AutoLocked = "Forge 3 weapons by hand to unlock Auto Forge", TooFar = "Walk closer first",
+	AlreadyClaimed = "Already claimed!", NotDone = "Finish it first!", NotReached = "Earn more pass XP first!",
+	NeedsPass = "That's on the premium track", DailiesLocked = "Play 10 minutes to open daily rewards!", PassLocked = "Rebirth once to open the season pass!",
+	InvalidQuest = "Pick a quest", InvalidTier = "Pick a tier",
+	AlreadyOwned = "You already have that!", AlreadyOwnPart = "You already own part of this bundle", AlreadyBought = "You already got that one",
+	CratesLocked = "Rebirth twice to open the Crate Shelf!", NoCrateToSkip = "No crate is waiting for that", TooManySpins = "You have lots of spins saved already!",
+	NoToken = "Buy Pick Your Relic first", InvalidRelic = "Pick a relic", InvalidProduct = "That's not in the shop", NoOffer = "That offer is gone",
+	["store not live"] = "The shop opens soon!", ["product not configured"] = "The shop opens soon!", ["not available in your region"] = "Not available for your account",
+	["retired"] = "That's not in the shop anymore", ["already owned"] = "You already have that!",
+	NotReady = "Not ready yet!", ShelfFull = "Crate shelf is full!", InvalidSlot = "Pick a crate",
+	SpinLocked = "Rebirth once to unlock the Lucky Anvil!", BookLocked = "Rebirth twice to unlock the Collection Book!",
+	NotARelic = "Only relics are toys", MissingParts = "You still need all five parts!", AlreadyForged = "You already made it!",
+	AutoLocked = "Build the free Apprentice pad first!", NotFresh = "Sell it at the booth in town!", TooFar = "Walk closer first",
 	UnlockPrevious = "Buy the material before it first", AlreadyUnlocked = "You already have it",
 	PadLocked = "Unlock more materials to build this", AlreadyBuilt = "Already built",
 	NothingSold = "Nothing to sell", NothingToCollect = "No cash yet",
@@ -422,6 +470,60 @@ handlers[A.SellWeapons] = function(player, ids)
 	end
 	return ok, res
 end
+handlers[A.SellFresh] = function(player, weaponId)
+	if type(weaponId) ~= "string" or #weaponId > 64 then
+		return false, "Invalid weapon"
+	end
+	local Forge = svc("ForgeService")
+	local mult = Forge and safe(Forge.cashMultiplier, player) or 1
+	local ok, res = call("FunService", "sellFresh", player, weaponId, mult)
+	if ok then
+		Remotes.push(player, Protocol.Push.Sold, { coins = res.coins, count = #res.sold })
+	end
+	return ok, res
+end
+handlers[A.OpenCrate] = function(player, slot)
+	if type(slot) ~= "number" then
+		return false, "InvalidSlot"
+	end
+	return call("CollectionService", "openCrate", player, slot)
+end
+handlers[A.Spin] = function(player)
+	return call("CollectionService", "spin", player)
+end
+handlers[A.EquipToy] = function(player, weaponId)
+	if weaponId ~= nil and (type(weaponId) ~= "string" or #weaponId > 64) then
+		return false, "NotARelic"
+	end
+	return call("CollectionService", "equipToy", player, weaponId)
+end
+handlers[A.ClaimBook] = function(player)
+	return call("CollectionService", "claimBook", player)
+end
+handlers[A.ForgeDream] = function(player)
+	local ok, res = call("CollectionService", "forgeDream", player)
+	if ok then
+		for _, other in Players:GetPlayers() do
+			Remotes.push(other, Protocol.Push.Event, { kind = "starforged", name = player.DisplayName })
+		end
+	end
+	return ok, res
+end
+handlers[A.ClaimStreak] = function(player)
+	return call("ReturnService", "claimStreak", player)
+end
+handlers[A.ClaimQuest] = function(player, index)
+	if type(index) ~= "number" then
+		return false, "InvalidQuest"
+	end
+	return call("ReturnService", "claimQuest", player, index)
+end
+handlers[A.ClaimPass] = function(player, tier, premium)
+	if type(tier) ~= "number" then
+		return false, "InvalidTier"
+	end
+	return call("ReturnService", "claimPass", player, tier, premium == true)
+end
 handlers[A.SetShowcase] = function(player, slot, weaponId)
 	if not isInt(slot, 1, 8) or (weaponId ~= nil and (type(weaponId) ~= "string" or #weaponId > 64)) then
 		return false, "Invalid podium"
@@ -574,20 +676,42 @@ handlers[A.Leaderboards] = function(_player)
 	boardCache = { at = os.clock(), data = data }
 	return true, data
 end
-handlers[A.Purchase] = function(player, key)
-	if type(key) ~= "string" or #key > 48 then
+handlers[A.Purchase] = function(player, key, slot)
+	if type(key) ~= "string" or #key > 48 or (slot ~= nil and not isInt(slot, 1, 8)) then
 		return false, "Invalid product"
 	end
-	return call("MonetizationService", "prompt", player, key)
+	return call("MonetizationService", "prompt", player, key, { slot = slot })
 end
-handlers[A.DevGrant] = function(player, key)
+handlers[A.DevGrant] = function(player, key, slot)
 	if not RunService:IsStudio() then
 		return false, "Test entitlements only work in Studio"
 	end
-	if type(key) ~= "string" or #key > 48 then
+	if type(key) ~= "string" or #key > 48 or (slot ~= nil and not isInt(slot, 1, 8)) then
 		return false, "Invalid product"
 	end
+	-- A Studio test buy follows the same "does this make sense now" rules as a real one.
+	local Store = svc("StoreService")
+	local Products = ReplicatedStorage.Shared.Config:FindFirstChild("Products")
+	local def = Products and (require(Products) :: any).ByKey[key]
+	if Store and def and not def.retired then
+		local ok, why = Store.check(player, key, slot)
+		if not ok then
+			return false, why
+		end
+	end
 	return call("MonetizationService", "grantDev", player, key)
+end
+handlers[A.PickRelic] = function(player, relicId)
+	if type(relicId) ~= "string" or #relicId > 48 then
+		return false, "InvalidRelic"
+	end
+	return call("StoreService", "pickRelic", player, relicId)
+end
+handlers[A.OfferShown] = function(player, key)
+	if type(key) ~= "string" or #key > 48 then
+		return false, "NoOffer"
+	end
+	return call("StoreService", "offerShown", player, key)
 end
 local SETTINGS = { music = "boolean", sfx = "boolean", vfx = "boolean" }
 handlers[A.SetSetting] = function(player, key, value)

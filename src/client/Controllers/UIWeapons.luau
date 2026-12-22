@@ -125,7 +125,6 @@ local function buildBackpack()
 			local nowShown = type(res) == "table" and table.find(res, w.id) ~= nil
 			Toast.show(if nowShown then "On display! Walk to your podiums to see it" else "Taken down", "good")
 			if nowShown then
-				Net.call("TutorialStep", 7)
 			end
 			closeDetail()
 		end
@@ -161,7 +160,6 @@ function M.refreshBackpack(force: boolean?)
 				local ok = Kit.call("SetShowcase", pickSlot, w.id)
 				if ok then
 					Toast.show("On display! It earns cash every second", "good")
-					Net.call("TutorialStep", 7)
 					Panels.close()
 				end
 			else
@@ -222,7 +220,6 @@ local function buildSell()
 	sell.button = Theme.button({ Text = "SELL!", Color = C.green, Size = UDim2.new(1, 0, 1, -6), TextSize = 40, OnClick = function()
 		local ok = Kit.call("SellAll", sellKeep)
 		if ok then
-			Net.call("TutorialStep", 3)
 		end
 	end, Parent = footer })
 	Theme.pulse(sell.button, 0.04)
@@ -262,7 +259,7 @@ function M.init()
 		if type(info) == "table" and (info.coins or 0) > 0 then
 			Toast.cashPop(info.coins)
 			Sfx.play("coin")
-			Toast.show(string.format("Sold %d weapons for %s!", info.count or 0, Theme.money(info.coins)), "good")
+			Toast.show(if (info.count or 0) == 1 then "SOLD! +" .. Theme.money(info.coins) else string.format("Sold %d weapons for %s!", info.count or 0, Theme.money(info.coins)), "good")
 		end
 	end)
 end

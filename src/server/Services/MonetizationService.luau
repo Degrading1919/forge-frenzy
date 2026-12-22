@@ -44,6 +44,11 @@ local deps: { [string]: any } = {
 	evolutionLogic = nil, -- EvolutionService.Logic
 	marketplace = nil, -- MarketplaceService
 	requestPolicy = nil,
+	-- Store hooks (StoreService): extra grants for a bought product, a "does this make sense
+	-- to buy now" check before prompting, and season pass ownership from the profile.
+	productHook = nil, -- (player, profile, product, src) -> ()
+	canBuy = nil, -- (player, key, ctx) -> (boolean, string?)
+	seasonOwned = nil, -- (profile) -> boolean
 }
 
 -- Session-only state, keyed weakly by player; never written to the profile.
@@ -94,7 +99,7 @@ end
 	Apply a developer product receipt exactly once.
 	Returns "granted" (newly applied), "duplicate" (already applied) or "unknown".
 ]]
-function Logic.applyReceipt(profile: any, purchaseId: string, productId: number, now: number): string
+function Logic.applyReceipt(profile: any, purchaseId: string, productId: number, now: number, extra: ((any) -> ())?): string
 	Logic.ensure(profile)
 	if profile.receipts[purchaseId] ~= nil then
 		return "duplicate"
@@ -104,6 +109,14 @@ function Logic.applyReceipt(profile: any, purchaseId: string, productId: number,
 		return "unknown"
 	end
 	Logic.applyGrants(profile, product, now)
+	if extra then
+		-- Store grants (cash minutes, crates, boosts). A failure must not lose the receipt
+		-- record, or Roblox's retry would grant the companion/coins part twice.
+		local ok, err = pcall(extra, product)
+		if not ok then
+			warn(`[Monetization] store grant failed for {product.key}: {err}`)
+		end
+	end
 	profile.receipts[purchaseId] = now
 	-- Keep the ledger: Roblox may retry an old receipt; age is not proof it was acknowledged.
 	return "granted"
@@ -172,6 +185,9 @@ function Logic.canPrompt(product: Products.Product?, live: boolean, restricted: 
 	if product.paidRandom and restricted then
 		return false, "not available in your region"
 	end
+	if product.retired then
+		return false, "retired"
+	end
 	if product.kind == "pass" and owned then
 		return false, "already owned"
 	end
@@ -182,13 +198,30 @@ end
 -- Player-level API
 --------------------------------------------------------------------------------
 
-function MonetizationService.owns(player: any, key: string): boolean
+local function ownsDirect(player: any, profile: any, key: string): boolean
 	local overlay = devPasses[player]
 	if overlay and overlay[key] then
 		return true
 	end
-	local profile = dataOf(player)
 	return profile ~= nil and type(profile.entitlements) == "table" and profile.entitlements[key] == true
+end
+
+function MonetizationService.owns(player: any, key: string): boolean
+	local profile = dataOf(player)
+	if key == "SeasonPass" then
+		-- A season pass is a product bought per season, remembered in the profile.
+		return profile ~= nil and deps.seasonOwned ~= nil and deps.seasonOwned(profile) == true
+	end
+	if ownsDirect(player, profile, key) then
+		return true
+	end
+	-- Bundles count as owning every pass they include.
+	for _, product in Products.List do
+		if product.includes and table.find(product.includes, key) and ownsDirect(player, profile, product.key) then
+			return true
+		end
+	end
+	return false
 end
 
 function MonetizationService.ownedKeys(player: any): { [string]: boolean }
@@ -220,14 +253,18 @@ function MonetizationService.canOfferPaidRandom(player: any): boolean
 	return not deps.paidRandomRestricted(player)
 end
 
-function MonetizationService.canPrompt(player: any, key: string): (boolean, string?)
+function MonetizationService.canPrompt(player: any, key: string, ctx: any?): (boolean, string?)
 	local product = Products.ByKey[key]
 	local restricted = product ~= nil and product.paidRandom == true and deps.paidRandomRestricted(player)
-	return Logic.canPrompt(product, Products.LIVE, restricted, MonetizationService.owns(player, key))
+	local ok, why = Logic.canPrompt(product, Products.LIVE, restricted, MonetizationService.owns(player, key))
+	if ok and deps.canBuy then
+		return deps.canBuy(player, key, ctx)
+	end
+	return ok, why
 end
 
-function MonetizationService.prompt(player: any, key: string): (boolean, any)
-	local ok, why = MonetizationService.canPrompt(player, key)
+function MonetizationService.prompt(player: any, key: string, ctx: any?): (boolean, any)
+	local ok, why = MonetizationService.canPrompt(player, key, ctx)
 	if not ok then
 		return false, why
 	end
@@ -269,8 +306,12 @@ function MonetizationService.grantDev(player: any, key: string): (boolean, any)
 		devPasses[player][key] = true
 	end
 	Logic.applyGrants(profile, product, deps.now(), "dev")
+	local summary = nil
+	if product.kind == "product" and deps.productHook then
+		summary = deps.productHook(player, profile, product, "dev")
+	end
 	deps.markDirty(player)
-	return true, key
+	return true, summary or key
 end
 
 function MonetizationService.revokeDev(player: any, key: string): (boolean, any)
@@ -292,7 +333,11 @@ function MonetizationService.processReceipt(receiptInfo: any, player: any): stri
 	if profile == nil then
 		return "NotProcessedYet"
 	end
-	local result = Logic.applyReceipt(profile, tostring(receiptInfo.PurchaseId), receiptInfo.ProductId, deps.now())
+	local hook = deps.productHook
+	local extra = if hook then function(product: any)
+		hook(player, profile, product, "receipt")
+	end else nil
+	local result = Logic.applyReceipt(profile, tostring(receiptInfo.PurchaseId), receiptInfo.ProductId, deps.now(), extra)
 	if result == "unknown" then
 		warn(`[Monetization] unknown product id {receiptInfo.ProductId}`)
 		return "NotProcessedYet"
@@ -317,6 +362,15 @@ end
 --------------------------------------------------------------------------------
 -- Lifecycle
 --------------------------------------------------------------------------------
+
+-- StoreService plugs in its hooks here (see deps).
+function MonetizationService.setStoreHooks(hooks: { [string]: any })
+	for _, name in { "productHook", "canBuy", "seasonOwned" } do
+		if hooks[name] ~= nil then
+			deps[name] = hooks[name]
+		end
+	end
+end
 
 function MonetizationService._inject(overrides: { [string]: any })
 	for key, value in overrides do
