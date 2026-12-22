@@ -277,10 +277,10 @@ end
 tests["bonuses scale with rank and include a permanent cash multiplier"] = function()
 	local b = Logic.bonuses(4)
 	assert(math.abs(b.production - 0.4) < 1e-9 and math.abs(b.prep - 0.12) < 1e-9)
-	assert(math.abs(b.cash - 3) < 1e-9, "rank 4 = x3 cash")
+	assert(math.abs(b.cash - 2.8) < 1e-9, "rank 4 = x2.8 cash (0.45 a rank, retuned for mutations)")
 	local z = Logic.bonuses(0)
 	assert(z.production == 0 and z.prep == 0 and z.cash == 1)
-	assert(Evolution.cashMultiplier(0) == 1 and Evolution.cashMultiplier(2) == 2 and Evolution.cashMultiplier(-5) == 1)
+	assert(Evolution.cashMultiplier(0) == 1 and math.abs(Evolution.cashMultiplier(2) - 1.9) < 1e-9 and Evolution.cashMultiplier(-5) == 1)
 	for rank = 1, 20 do
 		assert(Logic.bonuses(rank).cash > Logic.bonuses(rank - 1).cash)
 	end
@@ -297,8 +297,8 @@ tests["the cash multiplier reaches the forge through the player-level API"] = fu
 		end,
 	})
 	local ok, err = pcall(function()
-		assert(Service.bonuses(player).cash == 2.5)
-		assert(ForgeService.cashMultiplier(player) == 2.5, "forge reads the evolution multiplier")
+		assert(math.abs(Service.bonuses(player).cash - 2.35) < 1e-9)
+		assert(math.abs(ForgeService.cashMultiplier(player) - 2.35) < 1e-9, "forge reads the evolution multiplier")
 		assert(Service.bonuses({ UserId = 56 }).cash == 1, "no profile, no multiplier")
 		data.evolutionRank = 0
 		assert(ForgeService.cashMultiplier(player) == 1)
@@ -318,7 +318,7 @@ tests["status preview lists every reset and nothing for protected"] = function()
 	assert(#s.preview.protected.resets == 0)
 	assert(s.requirements.forged == 40 and s.requirements.tier == 4)
 	assert(s.eligible == false and s.progress.tier == 4)
-	assert(s.nextBonuses.cash == 1.5 and s.bonuses.cash == 1)
+	assert(math.abs(s.nextBonuses.cash - 1.45) < 1e-9 and s.bonuses.cash == 1)
 	play(p, 120, 0, 6)
 	assert(Logic.status(p).eligible == true)
 end

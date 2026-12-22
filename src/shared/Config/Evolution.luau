@@ -32,7 +32,7 @@ end
 
 -- Permanent rewards per rank. Cash multiplies every weapon's value (and so display income);
 -- production feeds the capped ore/smelt families; prep shortens heat.
-Evolution.CashPerRank = 0.5
+Evolution.CashPerRank = 0.45 -- fun pass: was 0.5; mutations add ~12% income, this keeps the free climb near 470 h
 Evolution.ProductionPerRank = 0.1
 Evolution.PrepPerRank = 0.03
 
