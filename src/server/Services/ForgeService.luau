@@ -393,6 +393,10 @@ complete = function(player: Player, station: number, sessionId: string)
 	local luck = if session.strikes
 		then ForgeMath.strikeLuck(session.strikes)
 		else ForgeMath.autoLuck(session.mode) :: number
+	-- Lucky Anvil prize: x2 luck for a while (ForgeMath clamps the result).
+	if (tonumber(data.luckUntil) or 0) > os.time() then
+		luck *= 2
+	end
 	local recipe = data.stations[station]
 	local rolls = if session.rolls > 1 and paidAllowed and owns(player, "MultiForge") then 2 else 1
 	-- A delivered meteor chunk powers the next hand forge (Meteor Forge).

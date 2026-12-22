@@ -76,6 +76,9 @@ local function build()
 	ui.bagCount = Theme.chip("0", C.red, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 4, 0, 6), Size = UDim2.fromOffset(46, 28), TextSize = 18, ZIndex = 6, Parent = ui.backpack })
 	ui.pets = sideButton(side, 2, "🐾", "PETS", C.pink, function() Panels.toggle("Pets") end)
 	ui.pets.Visible = false -- unlocks at the first rebirth (one new system at a time)
+	ui.book = sideButton(side, 2.5, "📖", "BOOK", C.purple, function() Panels.toggle("Collection") end)
+	ui.book.Visible = false -- the Lucky Anvil and dream blade page open at the first rebirth
+	ui.bookDot = Theme.chip("!", C.red, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 4, 0, 6), Size = UDim2.fromOffset(30, 28), TextSize = 18, ZIndex = 6, Visible = false, Parent = ui.book })
 	sideButton(side, 3, "🛒", "SHOP", C.yellow, function() Panels.toggle("Shop") end)
 	sideButton(side, 4, "⚙️", "SET", C.grey, function() Panels.toggle("Settings") end)
 
@@ -113,6 +116,20 @@ local function onProfile(p)
 	lastCoins = targetCoins
 	ui.bank = p.bank or 0
 	ui.pets.Visible = (p.evolutionRank or 0) >= 1
+	ui.book.Visible = (p.evolutionRank or 0) >= 1
+	-- Red dot when something is waiting: a free spin or a ready crate.
+	local coll = p.collection
+	local ready = false
+	if coll then
+		local now = workspace:GetServerTimeNow()
+		ready = (coll.spinAt or 0) <= now
+		for _, c in coll.crates or {} do
+			if (c.at or 0) <= now and (p.evolutionRank or 0) >= 2 then
+				ready = true
+			end
+		end
+	end
+	ui.bookDot.Visible = ready and (p.evolutionRank or 0) >= 1
 	M.refreshIncome()
 	local count = p.weaponCount or 0
 	ui.bagCount.Text = Theme.abbr(count)

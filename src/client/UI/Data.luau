@@ -100,6 +100,18 @@ function Data.weaponName(w: any): string
 	end
 	if w.mu and w.mu ~= "" then table.insert(parts, w.mu) end -- mutation glow (fun pass)
 	if w.t and w.t ~= "" then table.insert(parts, w.t) end
+	if w.rl then
+		-- Relics (fun pass): "Gilded Iron Boing Hammer".
+		local okC, Coll = pcall(function()
+			return require(game:GetService("ReplicatedStorage").Shared.Config.Collection)
+		end)
+		local relic = okC and Coll.RelicById[w.rl]
+		if relic then
+			table.insert(parts, Data.mat(w.m).name)
+			table.insert(parts, relic.name)
+			return table.concat(parts, " ")
+		end
+	end
 	table.insert(parts, Data.mat(w.m).name)
 	table.insert(parts, Data.ClassNames[w.c] or "Weapon")
 	return table.concat(parts, " ")

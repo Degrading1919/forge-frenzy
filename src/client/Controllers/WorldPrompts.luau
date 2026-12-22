@@ -60,7 +60,12 @@ end
 local openedFrom: { att: Attachment?, name: string? } = {}
 
 -- One new system at a time (fun pass): locked places say when they open instead of a menu.
-local LOCKED_TEXT = { pets = "🐾 Pets unlock after your first REBIRTH!", altar = "⭐ Forge 15 weapons to open the Rebirth Altar!" }
+local LOCKED_TEXT = {
+	pets = "🐾 Pets unlock after your first REBIRTH!",
+	altar = "⭐ Forge 15 weapons to open the Rebirth Altar!",
+	spin = "🍀 The Lucky Anvil opens after your first REBIRTH!",
+	crates = "📦 The Crate Shelf opens after REBIRTH 2!",
+}
 local function gated(key: string, fn: (any) -> ())
 	return function(att)
 		local Fun = Common.config("Fun")
@@ -162,6 +167,10 @@ local function buildMine()
 				prompt(ped:FindFirstChild("DisplaySpot", true), "Display", "Podium " .. slot, open("Backpack", slot))
 			end
 		end
+	end
+	local shelf = plot:FindFirstChild("Decor") and plot.Decor:FindFirstChild("CrateShelf")
+	if shelf then
+		prompt(shelf:FindFirstChild("PromptPoint", true), "Crates", "Crate Shelf", gated("crates", open("Collection", "crates")), { range = 10 })
 	end
 	local pads = plot:FindFirstChild("BuildPads")
 	if pads then
@@ -322,6 +331,14 @@ local function buildHub()
 	local altar = hub:FindFirstChild("EvolutionAltar")
 	if altar then
 		prompt(altar:FindFirstChild("PromptPoint", true), "Rebirth", "Rebirth Altar", gated("altar", open("Evolution")))
+	end
+	local anvil = hub:FindFirstChild("LuckyAnvil")
+	if anvil then
+		prompt(anvil:FindFirstChild("PromptPoint", true), "Spin", "Lucky Anvil", gated("spin", open("Collection", "spin")), { range = 12 })
+	end
+	local pedestal = hub:FindFirstChild("StarforgedPedestal")
+	if pedestal then
+		prompt(pedestal:FindFirstChild("PromptPoint", true), "Look", "Starforged Blade", open("Collection", "dream"), { range = 12 })
 	end
 	local stall = hub:FindFirstChild("MerchantStall")
 	if stall then

@@ -217,6 +217,9 @@ function FunService.start()
 			local data = DataService.get(player)
 			if data then
 				data.playSec = (data.playSec or 0) + dt
+				if Fun.heatStep(s.heat) == #Fun.Heat.steps then
+					data.whiteHotSec = (tonumber(data.whiteHotSec) or 0) + dt
+				end
 			end
 			refresh(player)
 			player:SetAttribute("IncomePerSec", FunService.incomePerSec(player))

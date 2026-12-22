@@ -254,6 +254,9 @@ function EvolutionService.evolve(player: any, protected: any): (boolean, any)
 	local ok, result = Logic.evolve(profile, protected == true, deps.now())
 	if ok then
 		deps.markDirty(player)
+		if deps.onRebirth then
+			pcall(deps.onRebirth, player, profile.evolutionRank or 0)
+		end
 	end
 	return ok, result
 end
@@ -283,6 +286,10 @@ function EvolutionService.init()
 	end
 	deps.markDirty = function(player)
 		DataService.markDirty(player)
+	end
+	deps.onRebirth = function(player, rank)
+		local Coll = require(script.Parent:WaitForChild("CollectionService")) :: any
+		Coll.onRebirth(player, rank)
 	end
 end
 

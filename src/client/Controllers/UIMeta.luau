@@ -29,7 +29,7 @@ local settings: any = {}
 -- Evolution ----------------------------------------------------------------------------------
 
 local function buildEvolution()
-	local window, body, footer = Panels.create("Evolution", "Evolve", {
+	local window, body, footer = Panels.create("Evolution", "Rebirth", {
 		width = 500,
 		height = 620,
 		footer = 96,
@@ -52,10 +52,10 @@ local function buildEvolution()
 	local reset = Theme.card({ Size = UDim2.new(0.5, -6, 1, 0), Position = UDim2.new(0.5, 6, 0, 0), BackgroundColor3 = Theme.shade(C.red, -0.45), Parent = cols })
 	Theme.text({ Text = "RESET", Size = UDim2.new(1, 0, 0, 34), TextSize = 30, TextColor3 = C.red, Parent = reset })
 	evo.resetList = Theme.text({ Text = "", Position = UDim2.fromOffset(8, 36), Size = UDim2.new(1, -16, 1, -40), TextSize = 21, TextYAlignment = Enum.TextYAlignment.Top, Parent = reset })
-	evo.protected = Theme.button({ LayoutOrder = 5, Text = "PROTECTED EVOLVE", Color = C.blue, Size = UDim2.new(1, -6, 0, 56), TextSize = 24, Visible = false, OnClick = function()
+	evo.protected = Theme.button({ LayoutOrder = 5, Text = "PROTECTED REBIRTH", Color = C.blue, Size = UDim2.new(1, -6, 0, 56), TextSize = 24, Visible = false, OnClick = function()
 		M.evolve(true)
 	end, Parent = body })
-	evo.button = Theme.button({ Text = "EVOLVE!", Color = C.purple, Size = UDim2.new(1, 0, 1, -6), TextSize = 44, OnClick = function()
+	evo.button = Theme.button({ Text = "REBIRTH!", Color = C.purple, Size = UDim2.new(1, 0, 1, -6), TextSize = 44, OnClick = function()
 		M.evolve(false)
 	end, Parent = footer })
 end
@@ -63,7 +63,7 @@ end
 function M.evolve(protected: boolean)
 	if not evo.confirming then
 		evo.confirming = true
-		Theme.setText(evo.button, "TAP AGAIN TO EVOLVE")
+		Theme.setText(evo.button, "TAP AGAIN TO REBIRTH")
 		task.delay(3, function()
 			evo.confirming = false
 			M.refreshEvolution()
@@ -103,10 +103,10 @@ function M.refreshEvolution()
 	end
 	evo.resetList.Text = "• " .. table.concat(resets, "\n• ")
 	evo.protected.Visible = (p.evolveCharges or 0) > 0
-	Theme.setText(evo.protected, string.format("PROTECTED EVOLVE (%d left)", p.evolveCharges or 0))
+	Theme.setText(evo.protected, string.format("PROTECTED REBIRTH (%d left)", p.evolveCharges or 0))
 	Theme.setEnabled(evo.protected, status.eligible == true)
 	if not evo.confirming then
-		Theme.setText(evo.button, if status.eligible then "EVOLVE!" else "NOT READY YET")
+		Theme.setText(evo.button, if status.eligible then "REBIRTH!" else "NOT READY YET")
 	end
 	Theme.setEnabled(evo.button, status.eligible == true)
 end
@@ -226,7 +226,7 @@ function M.init()
 		local rank = type(info) == "table" and info.rank or 1
 		local cfg = Data.config("Evolution")
 		local mult = cfg and cfg.cashMultiplier and cfg.cashMultiplier(rank) or 1
-		Reveal.message("EVOLVED!", "Evolution " .. tostring(rank), C.purple, "🌟", string.format("All weapons now x%.1f cash!", mult))
+		Reveal.message("REBIRTH!", "Rebirth " .. tostring(rank), C.purple, "🌟", string.format("All weapons now x%.1f cash!", mult))
 	end)
 end
 

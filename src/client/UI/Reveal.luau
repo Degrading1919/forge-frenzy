@@ -205,6 +205,8 @@ local function clearStage()
 		if c:IsA("ViewportFrame") then
 			Viewport.clear(c)
 			c:Destroy()
+		elseif c:IsA("TextLabel") then
+			c:Destroy() -- message icons (emoji) from an earlier reveal
 		end
 	end
 	for _, c in ui.grid:GetChildren() do

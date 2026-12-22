@@ -22,6 +22,12 @@ Protocol.Actions = {
 	SellAll = "SellAll", -- (keepFrom?) at the sell booth; keeps displayed weapons
 	SellWeapons = "SellWeapons", -- ({ weaponId }) at the sell booth
 	SellFresh = "SellFresh", -- (weaponId) sell a just-forged weapon from the reveal, anywhere
+	-- Collection (rebirth 1+)
+	OpenCrate = "OpenCrate", -- (slot) a ready relic crate on the shelf -> { weapon, fragments, kind }
+	Spin = "Spin", -- () the free Lucky Anvil spin -> { prize, index, coins? }
+	EquipToy = "EquipToy", -- (weaponId | nil) hold a relic's toy power
+	ClaimBook = "ClaimBook", -- () pay reached Collection Book milestones -> { granted }
+	ForgeDream = "ForgeDream", -- () forge the Starforged Blade once all five parts are done
 	SetShowcase = "SetShowcase", -- (slot 1..8, weaponId | nil)
 	ToggleShowcase = "ToggleShowcase", -- (weaponId) first free podium / take down
 	CollectCash = "CollectCash", -- () at the cash collector

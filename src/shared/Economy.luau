@@ -28,6 +28,7 @@
 local Config = script.Parent.Config
 local Balance = require(Config.Balance)
 local Fun = require(Config.Fun)
+local CollectionLogic = require(script.Parent.CollectionLogic)
 local Materials = require(Config.Materials)
 local BuildPads = require(Config.BuildPads)
 local ForgeMath = require(script.Parent.ForgeMath)
@@ -275,6 +276,7 @@ function Economy.reconcile(p: Profile): Profile
 	p.playSec = finiteNonNegative(p.playSec, 0)
 	p.meteorCharges = math.min(nonNegativeInt(p.meteorCharges, 0), 5)
 	p.meteorsDelivered = nonNegativeInt(p.meteorsDelivered, 0)
+	CollectionLogic.ensure(p)
 	p.schemaVersion = Economy.SCHEMA_VERSION
 	return p
 end
@@ -647,7 +649,12 @@ function Economy.completeForge(p: Profile, materialIndex: number, classIndex: nu
 			weapon = ForgeMath.rollWeapon(rng, materialIndex, classIndex, luck, { id = id, ts = now, mult = opts.mult })
 		end
 	end
+	-- Pity: a Legendary after Collection.ForgeLegendaryPity forges without one.
+	weapon = CollectionLogic.applyForgePity(p, weapon, function()
+		return ForgeMath.rollWeapon(rng, materialIndex, classIndex, luck, { id = id, ts = now, mult = opts.mult })
+	end)
 	Economy.applyMutation(weapon, rng:NextNumber(), opts.meteor)
+	CollectionLogic.record(p, weapon)
 	local refund = rng:NextNumber() < Balance.upgradeEffect("Gloves", p.gear.Gloves)
 	if not refund then
 		p.ingots[materialIndex] -= Balance.recipeIngots(classIndex)

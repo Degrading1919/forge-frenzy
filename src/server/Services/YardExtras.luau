@@ -126,6 +126,28 @@ local function buildLanterns(m: Model, at: (number, number, number) -> CFrame)
 	m.PrimaryPart = first
 end
 
+-- The Crate Shelf (rebirth 2): three cubbies where relic crates unseal. The client fills the
+-- cubbies with crate models (CollectionService); the prompt opens the Collection panel on the shelf.
+YardExtras.SHELF_AT = Vector3.new(-28, 0, 10)
+local function buildShelf(decor: Instance, at: (number, number, number) -> CFrame)
+	local m = Instance.new("Model")
+	m.Name = "CrateShelf"
+	local s = YardExtras.SHELF_AT
+	local base = part(m, "Back", Vector3.new(0.6, 6, 10), at(s.X - 1.2, 4, s.Z), rgb(110, 70, 40), Enum.Material.WoodPlanks)
+	for i, y in { 1.4, 4.2, 7 } do
+		part(m, "Board" .. i, Vector3.new(3, 0.3, 10), at(s.X, y, s.Z), rgb(140, 95, 55), Enum.Material.Wood)
+	end
+	for i = 1, 3 do
+		local slot = Instance.new("Attachment")
+		slot.Name = "Slot" .. i
+		slot.Position = Vector3.new(1.2, 0.2, (i - 2) * 3.2)
+		slot.Parent = base
+	end
+	attach(base, "PromptPoint", Vector3.new(1.8, -1.5, 0))
+	m.PrimaryPart = base
+	m.Parent = decor
+end
+
 local BUILDERS = {
 	apprentice = buildApprentice,
 	bellows = buildBellows,
@@ -168,6 +190,9 @@ function YardExtras.ensurePlot(plot: Model)
 		if not (decor :: Instance):FindFirstChild("Decor_" .. padId) then
 			BUILDERS[padId](model(decor :: Instance, "Decor_" .. padId, padId), at)
 		end
+	end
+	if not (decor :: Instance):FindFirstChild("CrateShelf") then
+		buildShelf(decor :: Instance, at)
 	end
 end
 

@@ -109,6 +109,36 @@ local function safe(fn: any, ...: any): any
 end
 
 -- Builds the replicated snapshot from the authoritative profile (docs/22 "Client snapshot").
+-- Collection block of the snapshot (crates, spin, pity, book, dream). Times are os.time seconds;
+-- `now` lets the client count down without trusting its own clock.
+local function collectionSnapshot(p: any): any
+	local okC, CL = pcall(require, Shared:WaitForChild("CollectionLogic"))
+	if not okC then
+		return nil
+	end
+	CL.ensure(p)
+	local crates = {}
+	for i, c in p.crates do
+		crates[i] = { k = c.k, at = c.at }
+	end
+	return {
+		now = os.time(),
+		crates = crates,
+		starFragments = p.starFragments,
+		spinAt = p.spinAt,
+		luckUntil = p.luckUntil,
+		royalPity = p.royalPity,
+		forgePity = p.forgePity,
+		book = { cr = p.book.cr, rl = p.book.rl, mu = p.book.mu },
+		bookCount = CL.bookCount(p),
+		bookTotal = CL.bookTotal(),
+		bookClaimed = p.bookClaimed,
+		dream = CL.dreamProgress(p),
+		starforged = p.starforged,
+		toy = p.toy,
+	}
+end
+
 function Remotes.snapshot(player: Player): any?
 	local Data = svc("DataService")
 	local p = Data and Data.get(player)
@@ -211,6 +241,7 @@ function Remotes.snapshot(player: Player): any?
 		playSec = p.playSec or 0,
 		meteorCharges = p.meteorCharges or 0,
 		meteorsDelivered = p.meteorsDelivered or 0,
+		collection = collectionSnapshot(p),
 		journal = toArray(p.journal, MATERIAL_COUNT),
 		pets = pets,
 		equipped = p.equipped or {},
@@ -259,6 +290,9 @@ local FRIENDLY = {
 	NotOwned = "You don't own that yet", NotEnoughCoins = "Not enough cash", MaxTier = "You have every material!",
 	MaxLevel = "Already maxed", MaterialLocked = "Buy that material at the Ore Drill first",
 	InvalidMaterial = "Pick a material", InvalidClass = "Pick a weapon",
+	NotReady = "Not ready yet!", ShelfFull = "Crate shelf is full!", InvalidSlot = "Pick a crate",
+	SpinLocked = "Rebirth once to unlock the Lucky Anvil!", BookLocked = "Rebirth twice to unlock the Collection Book!",
+	NotARelic = "Only relics are toys", MissingParts = "You still need all five parts!", AlreadyForged = "You already made it!",
 	AutoLocked = "Build the free Apprentice pad first!", NotFresh = "Sell it at the booth in town!", TooFar = "Walk closer first",
 	UnlockPrevious = "Buy the material before it first", AlreadyUnlocked = "You already have it",
 	PadLocked = "Unlock more materials to build this", AlreadyBuilt = "Already built",
@@ -434,6 +468,33 @@ handlers[A.SellFresh] = function(player, weaponId)
 	local ok, res = call("FunService", "sellFresh", player, weaponId, mult)
 	if ok then
 		Remotes.push(player, Protocol.Push.Sold, { coins = res.coins, count = #res.sold })
+	end
+	return ok, res
+end
+handlers[A.OpenCrate] = function(player, slot)
+	if type(slot) ~= "number" then
+		return false, "InvalidSlot"
+	end
+	return call("CollectionService", "openCrate", player, slot)
+end
+handlers[A.Spin] = function(player)
+	return call("CollectionService", "spin", player)
+end
+handlers[A.EquipToy] = function(player, weaponId)
+	if weaponId ~= nil and (type(weaponId) ~= "string" or #weaponId > 64) then
+		return false, "NotARelic"
+	end
+	return call("CollectionService", "equipToy", player, weaponId)
+end
+handlers[A.ClaimBook] = function(player)
+	return call("CollectionService", "claimBook", player)
+end
+handlers[A.ForgeDream] = function(player)
+	local ok, res = call("CollectionService", "forgeDream", player)
+	if ok then
+		for _, other in Players:GetPlayers() do
+			Remotes.push(other, Protocol.Push.Event, { kind = "starforged", name = player.DisplayName })
+		end
 	end
 	return ok, res
 end

@@ -71,6 +71,9 @@ Fun.Unlocks = {
 	pets = { rank = 1 },
 	altar = { forged = 15 }, -- the rebirth altar appears once the bar is worth looking at
 	dailies = { playSec = 600 },
+	spin = { rank = 1 },
+	crates = { rank = 2 },
+	book = { rank = 2 },
 }
 
 function Fun.unlocked(key: string, p: { [string]: any }?): boolean
